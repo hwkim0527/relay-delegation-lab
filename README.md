@@ -1,6 +1,7 @@
 # Relay · AI Delegation Lab
 
 [![Checks](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [한국어](README.ko.md) · [Examples](examples/README.md) · [Protocol](spec/README.md) · [Contribute](CONTRIBUTING.md)
 
 **“What time does my show start?”** An agent needs permission to read one booking. Should it also be able to cancel it? What if the theater loses the response and asks again?
@@ -95,6 +96,8 @@ A useful contribution can be as small as one confusing sentence or one missing t
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and [SECURITY.md](SECURITY.md) for private reporting. All product and service names in the examples are illustrative. No affiliation is implied.
 
-## License status
+## License
 
-This public preview has no project license yet. The proposed Apache-2.0 license is pending the project owner’s decision.
+Relay is licensed under the [Apache License 2.0](LICENSE). You can use and modify it without license fees or royalties, including in commercial and closed-source products. You do not have to publish your changes.
+
+If you redistribute Relay or a derivative, include the license, clearly mark modified files, and retain the applicable notices described in Section 4. Third-party dependencies keep their own licenses.
