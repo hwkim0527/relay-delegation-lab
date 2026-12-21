@@ -11,7 +11,8 @@ function preference(key, value) {
   }
 }
 const requested = new URLSearchParams(location.search).get("lang");
-let ko = (requested || preference("lang")) === "ko";
+// An explicit link wins, then the saved choice, then the browser language.
+let ko = /^ko\b/i.test(requested || preference("lang") || navigator.language);
 let big = preference("big") === "yes";
 let state,
   templates,
@@ -20,6 +21,7 @@ let state,
   activeId = "",
   busy = false,
   timer,
+  opener,
   lastSpeech;
 const t = (en, kr) => (ko ? kr : en);
 const paths = {
@@ -67,8 +69,8 @@ const actions = (items) => `<div class="actions">${items}</div>`;
 const primary = (id, label) => button(id, label, "btn primary");
 const agentName = (k) =>
   ({
-    pickle: t("Pickle AI", "피클 AI"),
-    muse: t("Muse AI", "뮤즈 AI"),
+    "assistant-a": t("Assistant A", "AI 비서 A"),
+    "assistant-b": t("Assistant B", "AI 비서 B"),
     hanbit: t("Hanbit AI", "한빛 업무 AI"),
     unknown: t("AI not verified", "AI 미확인"),
   })[k];
@@ -190,7 +192,7 @@ function render() {
     .map(([id, txt]) => button(id, txt, view === id ? "current" : ""))
     .join("")}</nav>
   <div class="tools">${bigTool()}${readTool()}${button("language", icon("globe") + t("한국어", "English"), "lang")}${button("settings", "MK", "avatar")}</div></div>`;
-  const top = `<div class="line"><div class="left"><h1>${view === "home" ? title : view === "settings" ? t("Settings", "설정") : t("Activity", "활동 기록")}</h1><span class="chip demo">${demo ? t("Web demo", "웹 데모") : t("Local demo", "로컬 시연")}</span></div>
+  const top = `<div class="line"><div class="left"><h1 tabindex="-1">${view === "home" ? title : view === "settings" ? t("Settings", "설정") : t("Activity", "활동 기록")}</h1><span class="chip demo">${demo ? t("Web demo", "웹 데모") : t("Local demo", "로컬 시연")}</span></div>
     ${view === "home" ? button("stop", icon("pause") + t("Stop all", "모두 정지")) : ""}</div>`;
   const active = state.grants.filter(live);
   const hero = active.find((m) => m.kind === "show");
@@ -262,10 +264,22 @@ function modal(
 ) {
   window.speechSynthesis?.cancel();
   dialog.innerHTML = `<div class="line top"><small>${role}</small><div class="tools">${bigTool()}${readTool()}${tool("close", t("Close", "닫기"), icon("close"))}</div></div>
-  <div id="readable"><h2 id="dialog-title">${title}</h2><p class="small">${description}</p><div class="stack">${content}</div></div>
+  <div id="readable"><h2 id="dialog-title" tabindex="-1">${title}</h2><p class="small">${description}</p><div class="stack">${content}</div></div>
   <div id="error" role="alert" class="alert"></div>${actions(buttons)}`;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
+  // Replacing the card removes the focused button, so start each step at its title.
+  $("#dialog-title").focus({ preventScroll: true });
+}
+// Page controls are rebuilt on every render. Remember them by command, not element.
+const pageButtons = (command) =>
+  [...document.querySelectorAll("header [data-do], main [data-do]")].filter(
+    (b) => b.dataset.do === command && b.getClientRects().length,
+  );
+function restoreFocus() {
+  if (dialog.open || document.activeElement !== document.body) return;
+  const same = opener ? pageButtons(opener.command) : [];
+  (same[opener?.index] || same[0] || $("h1"))?.focus({ preventScroll: true });
 }
 function say() {
   const synth = window.speechSynthesis;
@@ -327,7 +341,7 @@ function setup() {
                 "버튼으로 기기 잠금 해제를 시연합니다.",
               ),
         )
-      : `<label>${t("Select agent", "AI 선택")}<select id="agent"><option value="pickle">Pickle AI</option><option value="muse" ${state.agent === "muse" ? "selected" : ""}>Muse AI</option></select></label>
+      : `<label>${t("Select agent", "AI 선택")}<select id="agent">${["assistant-a", "assistant-b"].map((k) => `<option value="${k}" ${state.agent === k ? "selected" : ""}>${agentName(k)}</option>`).join("")}</select></label>
     <p class="small">${t("Only asks for approval. Switching agents revokes open showtime delegations.", "승인 신청만 가능합니다. 변경하면 이전 AI의 공연 위임은 철회됩니다.")}</p>`,
     primary(
       "next",
@@ -510,7 +524,8 @@ async function readQR() {
 async function use(extra = {}) {
   const m = current();
   const { org, account, subject, action } = templates[m.kind];
-  const op = crypto.randomUUID();
+  // A phone or QR check must finish with the operation that showed the code.
+  const op = m.presented || crypto.randomUUID();
   const payload = {
     id: m.id,
     op,
@@ -736,9 +751,12 @@ async function handle(command) {
   }
 }
 document.addEventListener("click", async (e) => {
-  const command = e.target.closest("button")?.dataset.do;
+  const pressed = e.target.closest("button");
+  const command = pressed?.dataset.do;
   if (!command || busy) return;
   busy = true;
+  if (!dialog.open)
+    opener = { command, index: pageButtons(command).indexOf(pressed) };
   try {
     await handle(command);
   } catch (err) {
@@ -756,11 +774,14 @@ document.addEventListener("click", async (e) => {
     );
   } finally {
     busy = false;
+    restoreFocus();
   }
 });
 dialog.addEventListener("cancel", (e) => {
   e.preventDefault();
-  if (!busy) close();
+  if (busy) return;
+  close();
+  restoreFocus();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) window.speechSynthesis?.cancel();

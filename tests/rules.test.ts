@@ -94,6 +94,38 @@ test("04 · phone and QR need a matching pass, owner decision and live expiry", 
     );
   }
 });
+test("04b · only the desk that presented the pass can finish the check", () => {
+  for (const kind of ["phone", "qr"] as const) {
+    const { s, m, request } = issue(kind);
+    const desk = { ...request, code: m.code, customer: "1234" };
+    // A malformed operation ID must not burn the pass.
+    assert.equal(
+      run(s, "verifications", { ...desk, op: "bad" }, now).status,
+      "blocked",
+    );
+    assert.equal(run(s, "verifications", desk, now).status, "waiting");
+    run(
+      s,
+      "requests/" + m.id + "/decision",
+      { allow: true, consent: true },
+      now,
+    );
+    const other = { ...request, op: "other-desk-1" };
+    for (const attempt of [
+      other,
+      { ...other, customer: "8888" },
+      { ...other, code: desk.code, customer: "1234" },
+      ...(kind === "phone" ? [{ ...desk, customer: "8888" }] : []),
+    ])
+      assert.equal(run(s, "verifications", attempt, now).status, "blocked");
+    assert.equal(verify(s, proof(m, "other-desk-2"), now).status, "blocked");
+    assert.equal(m.left, 1);
+    assert.equal(s.receipts.length, 0);
+    assert.equal(run(s, "verifications", desk, now).status, "verified");
+    assert.equal(run(s, "verifications", desk, now).status, "replayed");
+    assert.equal(s.receipts.length, 1);
+  }
+});
 test("05 · reject unsupported or extra instructions before review", () => {
   const s = fresh();
   for (const payload of [
@@ -147,7 +179,7 @@ test("11 · stop all, employee departure, replacing an agent", () => {
     const { s, m, request } = issue(kind, 1, false);
     verify(s, request, now);
     if (kind === "bank") run(s, "company", { enabled: false, cap: 2 }, now);
-    else run(s, "agents/link", { step: 3, agent: "muse" }, now);
+    else run(s, "agents/link", { step: 3, agent: "assistant-b" }, now);
     assert.equal(m.status, "revoked");
     assert.equal(verify(s, request, now).status, "blocked");
   }

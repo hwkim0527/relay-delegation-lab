@@ -12,7 +12,7 @@ function phoneCode(): string {
 export const templates = {
   show: {
     org: "theater",
-    agent: "pickle",
+    agent: "assistant-a",
     account: "T-204",
     subject: "R-204",
     action: "show.time",
@@ -62,7 +62,8 @@ type Mandate = {
     | "denied"
     | "expired";
   code?: string;
-  presented?: boolean;
+  // Operation ID of the desk that showed the one-time code. Only it may finish.
+  presented?: string;
   waitUntil?: number;
   failures: number;
   version: number;
@@ -95,7 +96,7 @@ export type State = {
 export function fresh(): State {
   return {
     setup: 3,
-    agent: "pickle",
+    agent: "assistant-a",
     suspended: false,
     employee: true,
     cap: 10,
@@ -164,15 +165,12 @@ export function proof(m: Mandate, op: string): Check {
   return { id: m.id, op, agent: m.agent, org, account, subject, action };
 }
 const refused = { status: "blocked" } as const;
+const validOp = (op: string) =>
+  /^[a-zA-Z0-9-]{8,80}$/.test(op) && !Object.hasOwn(Object.prototype, op);
 export function verify(s: State, c: Check, now: number) {
   refresh(s, now);
   const m = s.grants.find((g) => g.id === c.id);
-  if (
-    !m ||
-    !/^[a-zA-Z0-9-]{8,80}$/.test(c.op) ||
-    Object.hasOwn(Object.prototype, c.op)
-  )
-    return refused;
+  if (!m || !validOp(c.op)) return refused;
   const expected = proof(m, c.op);
   if (
     (Object.keys(expected) as (keyof Check)[]).some((k) => expected[k] !== c[k])
@@ -194,7 +192,7 @@ export function verify(s: State, c: Check, now: number) {
     return refused;
   if (m.kind === "bank" && !companyOK(s, now)) return refused;
   if (m.kind === "show" && s.agent !== m.agent) return refused;
-  if (m.agent === "unknown" ? !m.presented : !s.links.includes(m.kind))
+  if (m.agent === "unknown" ? m.presented !== c.op : !s.links.includes(m.kind))
     return refused;
   if (!m.consent) {
     if (m.status !== "waiting") {
@@ -241,7 +239,8 @@ export function run(
     if (b.step !== s.setup || s.frozen) return refused;
     if (s.setup < 2) s.setup++;
     else {
-      if (b.agent !== "pickle" && b.agent !== "muse") return refused;
+      if (b.agent !== "assistant-a" && b.agent !== "assistant-b")
+        return refused;
       if (s.agent !== b.agent) revoke(s, now, (x) => x.kind === "show");
       s.agent = b.agent;
       s.setup = 3;
@@ -387,17 +386,20 @@ export function run(
       b.agent !== grant.agent
     )
       return refused;
+    const wrongCustomer = grant.kind === "phone" && b.customer !== "1234";
+    // A retry may omit the customer, but naming another one is a new request.
+    if (grant.presented && b.customer !== undefined && wrongCustomer)
+      return refused;
     if (grant.agent === "unknown" && !grant.presented) {
       if (grant.status !== "active" || !grant.code) return refused;
-      if (
-        grant.code !== b.code ||
-        (grant.kind === "phone" && b.customer !== "1234")
-      ) {
+      // Do not burn the code on an operation ID that can never succeed.
+      if (!validOp(b.op) || s.used[b.op]) return refused;
+      if (grant.code !== b.code || wrongCustomer) {
         if (++grant.failures >= 3) close(grant, "denied");
         record(s, now, "invalid", grant);
         return refused;
       }
-      grant.presented = true;
+      grant.presented = b.op;
       delete grant.code;
     }
     return verify(s, proof(grant, b.op), now);

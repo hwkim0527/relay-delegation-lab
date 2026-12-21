@@ -63,6 +63,10 @@ summary:focus-visible {
   outline: 3px solid #dc8837;
   outline-offset: 3px;
 }
+/* Headings receive focus from code only, to announce a new step. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
 button:active {
   transform: translateY(1px);
 }
