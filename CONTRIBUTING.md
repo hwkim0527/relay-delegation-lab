@@ -15,6 +15,7 @@ npm ci --ignore-scripts
 npm run format
 npm run check
 npm test
+npm run build:demo
 node examples/showtime.ts
 ```
 
@@ -26,6 +27,8 @@ python tests/browser.py
 ```
 
 The walkthrough updates screenshots under `docs/images/`. Include only intentional image changes. For a change to the server, run `node examples/bank.mjs` against the local demo.
+
+For the static demo, serve only the generated `dist/` directory on localhost. Set `RELAY_URL` to its English start URL before running `python tests/browser.py`. This writes screenshots to `tmp/demo-images/` and leaves the README images alone. Verify that a new tab starts with an empty activity log and that reload clears a completed request.
 
 ## Open a pull request
 

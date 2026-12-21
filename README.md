@@ -1,14 +1,24 @@
 # Relay · AI Delegation Lab
 
+**[Try the live demo →](https://hwkim0527.github.io/relay-delegation-lab/)** · [한국어로 체험하기](https://hwkim0527.github.io/relay-delegation-lab/?lang=ko) · No install, sign-in, or API key
+
 [![Checks](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [한국어](README.ko.md) · [Examples](examples/README.md) · [Protocol](spec/README.md) · [Contribute](CONTRIBUTING.md)
 
 **“What time does my show start?”** An agent needs permission to read one booking. Should it also be able to cancel it? What if the theater loses the response and asks again?
 
-Relay lets you run that experiment locally. Approve a task, decide whether to share the verification result, then watch what happens when the agent changes the task or retries a spent grant.
+Relay lets you separate two decisions. What can an AI agent do on your behalf? What may the institution share in response?
 
-**No model, API key, or cloud account required.** The browser simulates the owner, agent, and institution with fictional data. Relay is a prototype for exploring authorization decisions. Keep it on loopback and use test data only.
+## Try your first delegation
+
+1. [Open Relay](https://hwkim0527.github.io/relay-delegation-lab/) and choose **Review request** for booking R-204.
+2. Leave sharing unchecked and choose **Approve**. The agent has permission, but the theater still withholds the showtime.
+3. Choose **Review sharing**, check the box, then **Confirm sharing**. You'll see **7:30 PM**. Open **Activity** to find the receipt.
+
+The demo runs in your tab with fictional accounts. Use test data only. Reload to clear the session. You can also try a company filing, a phone inquiry, and a QR check-in.
+
+[![Open the interactive demo with a theater booking, a business filing, a phone inquiry and a front desk QR check](docs/images/workspace.png)](https://hwkim0527.github.io/relay-delegation-lab/)
 
 ## Try it in a terminal
 
@@ -30,7 +40,7 @@ node examples/showtime.ts
 
 A denied action leaves the grant intact. A successful check spends it once. Retrying with the same operation ID returns the receipt without disclosing the showtime again.
 
-## Try it in a browser
+## Run the local server
 
 From the same directory, install the locked dependencies and start the demo.
 
@@ -41,13 +51,7 @@ npm start
 
 Open [http://127.0.0.1:4176/](http://127.0.0.1:4176/). The demo starts with a linked fictional account. You can change the port with the `PORT` environment variable.
 
-![Relay workspace with a theater booking, a business filing, a phone inquiry and a front desk QR check](docs/images/workspace.png)
-
-### Can you approve a task without sharing the result?
-
-1. Choose **Review request**. Read the institution, task, booking ID, and limit.
-2. Leave sharing unchecked and choose **Approve**. The grant exists, but the theater cannot answer yet.
-3. Choose **Review sharing**, check the box, then **Confirm sharing**. The start time appears. Find the receipt under **Activity**.
+## More experiments in either demo
 
 For a second run, select **5 checks · 24h** and approve sharing. Use **Check again**, then revoke the remaining checks. Compare the activity log with the number of receipts.
 
@@ -84,7 +88,7 @@ The [TypeScript engine](packages/verifier/engine.ts) checks a fixed template, th
 
 All roles share one browser session. Agent identifiers are fixtures. There is no real identity proof, passkey enrollment, bank connection, or legal delegation. A phone or QR pass links an inquiry to a confirmation without identifying the AI. Read the [trust boundaries](docs/risk-review.md) and [protocol notes](spec/README.md) before adapting the code.
 
-**Reset** in Settings clears the simulated records. Stopping the server clears the in-memory database. Idle sessions expire after 24 hours. The browser keeps language and text size preferences.
+**Reset demo** in Settings clears the simulated records. The [web demo](apps/demo/session.js) uses the same rules in a separate in-memory session per tab. It makes no API calls. The optional local server uses SQLite, clears its database on shutdown, and expires idle sessions after 24 hours. Keep that server on loopback. The browser can remember language and text size preferences.
 
 ## Help improve Relay
 
