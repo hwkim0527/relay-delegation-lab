@@ -1,0 +1,33 @@
+name: Usability feedback
+description: Tell us where an approval, handoff or revocation became confusing.
+title: "[UX] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Korean are welcome. Please use fictional examples only.
+        For sensitive concerns, use [private reporting](https://github.com/hwkim0527/relay-delegation-lab/security/advisories/new).
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: Which task were you trying?
+      options:
+        - Showtime
+        - Business filing
+        - Phone inquiry
+        - QR check-in
+        - Setup, settings or activity
+        - Terminal example
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What did you expect, and what happened?
+      description: Include the exact button label or step. Leave out personal details, pass values and cookies.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Language, browser or Node version, and device type

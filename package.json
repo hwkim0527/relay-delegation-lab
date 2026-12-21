@@ -1,0 +1,26 @@
+{
+  "name": "relay-delegation-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A bilingual, local sandbox for reviewing and verifying AI delegation.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node apps/server/main.ts",
+    "test": "node --test tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "format": "prettier --check apps/server apps/web/*.js apps/web/*.css apps/web/*.html packages tests/*.ts"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/qrcode": "1.5.6",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}

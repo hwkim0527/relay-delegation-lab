@@ -1,0 +1,26 @@
+name: Check local simulation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run format
+      - run: npm run check
+      - run: npm test
+      - run: node examples/showtime.ts
+      - name: Check the bank example against a fresh session
+        run: |
+          node apps/server/main.ts &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4176/ > /dev/null
+          node examples/bank.mjs

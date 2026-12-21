@@ -1,0 +1,9 @@
+node_modules/
+tmp/
+*.sqlite*
+*.log
+.env*
+__pycache__/
+/*_prompt*.txt
+output/
+*.bat
