@@ -8,7 +8,7 @@ out = Path('tmp/demo-images' if 'RELAY_URL' in os.environ else 'docs/images')
 out.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=os.environ.get('BROWSER_CHANNEL','chrome'),headless=True)
-    page=browser.new_page(viewport={'width':1360,'height':930})
+    page=browser.new_page(viewport={'width':1360,'height':930},locale='en-US')
     errors=[]
     page.on("pageerror", lambda e:errors.append(str(e)))
     page.set_default_timeout(4500)
@@ -26,6 +26,8 @@ with sync_playwright() as p:
         page.screenshot(path=out/(name+'.png'),full_page=True)
     def card(name):
         page.locator('dialog').screenshot(path=out/(name+'.png'))
+    def focused(expression):
+        page.wait_for_function('()=>{const el=document.activeElement;return '+expression+'}')
     snap('workspace')
     print('voices',page.evaluate('speechSynthesis.getVoices().filter(v=>v.localService).map(v=>v.lang)'))
     click('new:show')
@@ -83,9 +85,9 @@ with sync_playwright() as p:
     click('new:show')
     click('next')
     click('next')
-    page.locator('#agent').select_option('muse')
+    page.locator('#agent').select_option('assistant-b')
     click('next')
-    expect(page.locator('main')).to_contain_text('Muse AI')
+    expect(page.locator('main')).to_contain_text('Assistant B')
     click('settings')
     click('reset')
     click('clear')
@@ -109,6 +111,30 @@ with sync_playwright() as p:
     click('close')
     click('activity')
     expect(page.locator('main')).to_contain_text('기관 영수증')
+    # Keyboard focus follows each step and returns to the control that opened it.
+    click('home')
+    page.locator('[data-do="new:bank"]').focus()
+    page.keyboard.press('Enter')
+    focused("el.id==='dialog-title'")
+    page.keyboard.press('Escape')
+    focused("el.dataset.do==='new:bank'")
+    page.locator('[data-do="language"]').focus()
+    page.keyboard.press('Enter')
+    focused("el.dataset.do==='language'")
+    page.locator('main [data-do="activity"]').focus()
+    page.keyboard.press('Enter')
+    focused("el.dataset.do==='activity'")
     assert not errors, errors
+    # A first visit follows the browser language. A saved choice or a link wins.
+    if 'lang=' not in url:
+        for locale,lang in (('ko-KR','ko'),('en-US','en'),('fr-FR','en')):
+            context=browser.new_context(locale=locale)
+            visit=context.new_page()
+            visit.goto(url,wait_until='networkidle')
+            assert visit.evaluate('document.documentElement.lang')==lang, locale
+            visit.locator('[data-do="language"]').click()
+            visit.reload(wait_until='networkidle')
+            assert visit.evaluate('document.documentElement.lang')!=lang, 'saved choice'
+            context.close()
     browser.close()
-    print('UI passed: four tasks, limits, setup, role, rejection, consent, large type, narration request, mobile and receipts')
+    print('UI passed: four tasks, limits, setup, role, rejection, consent, large type, narration request, mobile, receipts, keyboard focus and first language')
