@@ -1,9 +1,10 @@
-"""Optional local UI checks. Run against a fresh Relay server."""
+"""UI checks for a fresh Relay server or the static demo."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os
 
-out = Path('docs/images')
+url = os.environ.get('RELAY_URL', 'http://127.0.0.1:4176/')
+out = Path('tmp/demo-images' if 'RELAY_URL' in os.environ else 'docs/images')
 out.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=os.environ.get('BROWSER_CHANNEL','chrome'),headless=True)
@@ -11,7 +12,7 @@ with sync_playwright() as p:
     errors=[]
     page.on("pageerror", lambda e:errors.append(str(e)))
     page.set_default_timeout(4500)
-    page.goto('http://127.0.0.1:4176/',wait_until='networkidle')
+    page.goto(url,wait_until='networkidle')
     def click(key):
         page.locator('[data-do="'+key+'"]:visible').last.click()
         page.wait_for_function("()=>!document.querySelector('button:disabled')")

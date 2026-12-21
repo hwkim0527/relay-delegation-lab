@@ -1,4 +1,13 @@
-import { randomInt, randomUUID } from "node:crypto";
+// Web Crypto is available in Node 24 and in secure browser contexts.
+function phoneCode(): string {
+  const buffer = new Uint32Array(1);
+  let value: number;
+  do {
+    // Sample 20 bits and reject values outside the six-digit range.
+    value = crypto.getRandomValues(buffer)[0] & 0xfffff;
+  } while (value < 100000 || value >= 1000000);
+  return String(value);
+}
 
 export const templates = {
   show: {
@@ -289,7 +298,7 @@ export function run(
     const existing = s.grants.find((x) => x.kind === kind && live(x));
     if (existing) return { status: "resume", id: existing.id };
     const grant: Mandate = {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       kind,
       agent,
       created: now,
@@ -342,8 +351,8 @@ export function run(
               : 30) *
           minute;
       m.consent = b.consent === true && m.agent !== "unknown";
-      if (m.kind === "phone") m.code = String(randomInt(100000, 1000000));
-      if (m.kind === "qr") m.code = "relay:" + randomUUID();
+      if (m.kind === "phone") m.code = phoneCode();
+      if (m.kind === "qr") m.code = "relay:" + crypto.randomUUID();
       record(s, now, "issued", m);
     }
     m.status = "active";

@@ -1,7 +1,18 @@
 const $ = (sel) => document.querySelector(sel);
 const dialog = $("dialog");
-let ko = localStorage.getItem("lang") === "ko";
-let big = localStorage.getItem("big") === "yes";
+const demo = window.relayDemo;
+function preference(key, value) {
+  const name = demo ? "relay-lab." + key : key;
+  try {
+    if (value === undefined) return localStorage.getItem(name);
+    localStorage.setItem(name, value);
+  } catch {
+    // Storage is optional, including when embedded browser settings block it.
+  }
+}
+const requested = new URLSearchParams(location.search).get("lang");
+let ko = (requested || preference("lang")) === "ko";
+let big = preference("big") === "yes";
 let state,
   templates,
   image,
@@ -126,7 +137,7 @@ const eventLabel = (e) =>
   })[e] || e;
 const live = (m) => ["active", "waiting", "review"].includes(m.status);
 const current = () => state.grants.find((m) => m.id === activeId);
-async function api(path, data) {
+async function localRequest(path, data) {
   const res = await fetch(
     "/v1/" + path,
     data
@@ -138,7 +149,10 @@ async function api(path, data) {
       : {},
   );
   if (!res.ok) throw Error("session");
-  const result = await res.json();
+  return res.json();
+}
+async function api(path, data) {
+  const result = await (demo || localRequest)(path, data);
   if (result.state) {
     state = result.state;
     templates = result.templates;
@@ -176,7 +190,7 @@ function render() {
     .map(([id, txt]) => button(id, txt, view === id ? "current" : ""))
     .join("")}</nav>
   <div class="tools">${bigTool()}${readTool()}${button("language", icon("globe") + t("한국어", "English"), "lang")}${button("settings", "MK", "avatar")}</div></div>`;
-  const top = `<div class="line"><div class="left"><h1>${view === "home" ? title : view === "settings" ? t("Settings", "설정") : t("Activity", "활동 기록")}</h1><span class="chip demo">${t("Local demo", "로컬 시연")}</span></div>
+  const top = `<div class="line"><div class="left"><h1>${view === "home" ? title : view === "settings" ? t("Settings", "설정") : t("Activity", "활동 기록")}</h1><span class="chip demo">${demo ? t("Web demo", "웹 데모") : t("Local demo", "로컬 시연")}</span></div>
     ${view === "home" ? button("stop", icon("pause") + t("Stop all", "모두 정지")) : ""}</div>`;
   const active = state.grants.filter(live);
   const hero = active.find((m) => m.kind === "show");
@@ -188,7 +202,7 @@ function render() {
       : view === "activity"
         ? activity()
         : `${state.suspended ? `<div class="block">${banner(t("All activity stopped. Set up your demo account to continue.", "전체 정지 상태입니다. 다시 등록하세요."), true)}</div>` : ""}
-  <section class="hero"><img src="/ticket.svg" alt=""><div>
+  <section class="hero"><img src="./ticket.svg" alt=""><div>
     <div class="label"><i class="dot"></i>${state.suspended ? t("Setup required", "등록 필요") : agentName(state.agent) + "　/　" + t("Personal", "개인")}</div>
     <h2>${task("show")[0]}</h2><p>${task("show")[1]}　·　${t("Booking R-204", "예약 R-204")}</p>
     ${button("new:show", (state.suspended ? t("Set up account", "등록하기") : hero ? t("Continue request", "요청 이어가기") : t("Review request", "요청 검토")) + icon("arrow"), "")}
@@ -198,6 +212,12 @@ function render() {
   <div class="line section"><h2>${t("Active delegations", "진행 중인 위임")} · ${active.length}</h2>${button("activity", t("View activity", "기록 보기") + icon("right"), "quiet")}</div>
   <div class="panel">${active.length ? active.map(grantRow).join("") : `<div class="item">${tile("shield")}<div><strong>${t("Nothing active yet", "현재 진행 중인 위임이 없습니다")}</strong><small>${t("Choose a task above to try a simulated request.", "위의 업무를 골라 모의 요청을 시작하세요.")}</small></div></div>`}</div>
   <div class="line block"><span class="note">${t("Fictional accounts · No real permissions or transactions", "가상 계정 · 실제 권한 부여나 거래 없음")}</span>${button("settings", t("Try setup", "등록 체험") + icon("right"), "quiet")}</div>`);
+  if (demo) {
+    $("main").insertAdjacentHTML(
+      "beforeend",
+      `<footer class="line block note"><span>${t("Simulated data only. Reload to start over.", "가상 데이터만 사용하세요. 새로고침하면 초기화됩니다.")}</span><span><a href="https://github.com/hwkim0527/relay-delegation-lab" target="_blank" rel="noopener noreferrer">GitHub ↗</a> · <a href="./licenses.txt" target="_blank" rel="noopener">${t("Licenses", "라이선스")}</a></span></footer>`,
+    );
+  }
 }
 function grantRow(m) {
   return `<div class="item">${tile(m.kind)}<div><strong>${task(m.kind)[0]}</strong><small>${eventLabel(m.status)} · ${m.left}/${m.max} ${t("left", "남음")} · ${fmt(m.until)} KST</small></div>
@@ -557,7 +577,7 @@ async function handle(command) {
   $("#notice").textContent = "";
   if (id === "big") {
     big = !big;
-    localStorage.setItem("big", big ? "yes" : "no");
+    preference("big", big ? "yes" : "no");
     document.documentElement.classList.toggle("big", big);
     document.querySelectorAll("[data-do=big]").forEach((b) => {
       b.classList.toggle("pressed", big);
@@ -570,7 +590,8 @@ async function handle(command) {
   if (id === "close") return close();
   if (id === "language") {
     ko = !ko;
-    localStorage.setItem("lang", ko ? "ko" : "en");
+    preference("lang", ko ? "ko" : "en");
+    if (demo && requested) history.replaceState(null, "", location.pathname);
     return render();
   }
   if (["home", "activity", "settings"].includes(id)) {
@@ -723,10 +744,15 @@ document.addEventListener("click", async (e) => {
   } catch (err) {
     console.error(err);
     announce(
-      t(
-        "Could not finish. Reload to check activity before trying again.",
-        "처리하지 못했습니다. 새로고침 후 활동 기록을 확인하세요.",
-      ),
+      demo
+        ? t(
+            "Could not finish. Reload to restart the demo.",
+            "처리하지 못했습니다. 새로고침하면 체험을 다시 시작합니다.",
+          )
+        : t(
+            "Could not finish. Reload to check activity before trying again.",
+            "처리하지 못했습니다. 새로고침 후 활동 기록을 확인하세요.",
+          ),
     );
   } finally {
     busy = false;
@@ -746,7 +772,7 @@ async function start() {
     render();
   } catch {
     $("main").textContent =
-      "Local session unavailable. Reload this page. / 새로고침하세요.";
+      "Demo unavailable. Reload this page. / 새로고침하세요.";
   }
 }
 start();

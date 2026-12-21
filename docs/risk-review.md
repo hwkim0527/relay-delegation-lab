@@ -1,13 +1,13 @@
 # Initial risk review
 
-**Decision** — Use fictional data on loopback only. Do not expose a public endpoint or rely on a receipt as evidence of legal authority. This is a design review, not an independent audit.
+**Decision** — Use fictional data only. Keep the HTTP API on loopback. The public demo serves static files and runs the same rules in memory in each tab. Visitors can change their own browser state. Never rely on a demo receipt as evidence of legal authority. This is a design review without an independent audit.
 
 | Failure | Demo behavior | Before a real pilot |
 | --- | --- | --- |
 | Agent misstates the task | Fixed templates, unselected sharing, independent revoke controls | Authenticated provider, immutable approved terms, independent policy enforcement |
 | Wrong account or agent | Compare exact simulated identifiers | Real proof of possession, issuer trust and verified account pairing |
 | Unexpected phone or QR prompt | Limited lifetime, matching fixture, explicit owner decision, no AI identity assertion | Authenticate the terminal and correlate the session on both devices. Evaluate phishing and relay risk using [RFC 10027](https://www.rfc-editor.org/rfc/rfc10027.html). |
-| Multiple uses or lost response | Single SQLite transaction and receipt replay | Institution-side deduplication, durable recovery and reconciliation |
+| Multiple uses or lost response | Receipt replay within a session. SQLite transactions apply only to the local server. Reloading the web demo clears its session. | Institution-side deduplication, durable recovery and reconciliation |
 | False or missing receipt | Simulated reconciliation flags locally inconsistent records | Separate ledgers, independent integrity checks, alerting and an incident owner |
 | Compromised browser or server | All roles share one simulation. A local operator can change settings and reset state. | Separate principals and sessions, access controls, rate limits, secure deployment and operational review |
 | Excess data | Fictional fixtures, local speech and image decode, memory-only records | Document data flows, lawful basis, recipients, retention and deletion with each partner |
