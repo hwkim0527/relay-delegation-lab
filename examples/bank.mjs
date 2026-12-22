@@ -5,7 +5,7 @@ const port = Number(process.env.PORT || 4176);
 const base = `http://127.0.0.1:${port}`;
 const start = await fetch(base, { redirect: "error" });
 const cookie = start.headers.get("set-cookie")?.split(";")[0];
-assert(start.ok && cookie?.startsWith("relay="), "Start Relay with npm start");
+assert(start.ok && cookie?.startsWith("relay="), "Start YesMyAgent with npm start");
 
 async function call(path, data) {
   const response = await fetch(`${base}/v1/${path}`, {
