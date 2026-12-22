@@ -19,10 +19,11 @@ npm run test:browser  # three accounts and a real agent key, in Chrome
 
 ## Run your own
 
+Publish before you enable sign-in, so nobody can register against older pages or rules.
+
 1. Create a Firebase project on the free Spark plan. Add a Firestore database and a web app.
-2. In **Authentication**, choose **Get started**, then enable **Email/Password** and save. Leave email link sign-in off.
-3. Copy `web.config.example.json` to `web.config.json` and fill it in. `contact` is shown to members as the place to ask for deletion. Git ignores this file.
-4. Sign in with `gcloud auth login`, then compare and publish.
+2. Copy `web.config.example.json` to `web.config.json` and fill it in. `contact` is shown to members as the place to ask for deletion. Git ignores this file.
+3. Sign in with `gcloud auth login`, then compare and publish.
 
    ```sh
    npm run publish:portal            # shows differences, changes nothing
@@ -31,6 +32,7 @@ npm run test:browser  # three accounts and a real agent key, in Chrome
 
    The script stops if the project has billing enabled. If you prefer the Firebase CLI, `npm run build` and `npx firebase deploy --project <id>` use the same files.
 
+4. In **Authentication**, choose **Get started**, then enable **Email/Password** and save. Leave email link sign-in off.
 5. Open the portal, create your account and verify the email. Copy **My member ID**, then make yourself the operator.
 
    ```sh

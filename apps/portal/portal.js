@@ -344,6 +344,7 @@ function myAgents() {
  ${live.length ? `<p>${t("연결 코드를 내 AI에게 알려 주세요. AI는 이 코드를 기관에 제시합니다.", "Give the connection code to your agent. It presents this code to an institution.")}</p>` : `<p>${t("아직 등록한 AI가 없습니다. 아래 순서로 한 번만 등록하세요.", "No agent yet. Register one with the steps below.")}</p>`}
  <details id="add" ${live.length || !loaded ? "" : "open"}><summary>${t("AI 등록하기", "Register an agent")}</summary><div class="stack">
  <p>${t("1. 아래 안내문을 내 AI에게 붙여넣으세요. AI가 전자 열쇠를 만들고 공개 열쇠를 알려 줍니다.", "1. Paste these instructions to your agent. It creates a key and tells you the public part.")}</p>
+ <small>${t("내 컴퓨터에서 명령을 실행하고 파일을 보관할 수 있는 AI여야 합니다. 웹에서 대화만 하는 AI는 대개 사용할 수 없습니다.", "The agent must be able to run commands and keep a file on your computer. An ordinary web chat usually cannot.")}</small>
  ${btn("teach", t("AI에게 줄 안내문 복사", "Copy instructions for my agent"))}
  <p>${t("2. AI가 알려 준 공개 열쇠를 등록하세요.", "2. Register the public key your agent gives you.")}</p>
  <form id="agent"><label>${t("AI 이름", "Agent name")}<input type="text" name="name" required minlength="2" maxlength="32" autocomplete="off"></label>

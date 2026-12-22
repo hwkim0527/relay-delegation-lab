@@ -11,7 +11,9 @@ How an institution can tell that the agent in front of it is the one a member re
 | Did the owner agree? | The signed-in member approved the task and separately agreed to share. |
 | Is it still valid? | The agent and institution are active, the deadline has not passed, and the check is unspent. |
 
-It does **not** establish the member's legal name, which company's model is running, whether the agent behaves well, or whether an act is legally binding. Anyone who copies the private key can sign as that agent until its owner stops it.
+It does **not** establish the member's legal name, whether a person may act for a company, which company's model is running, whether the agent behaves well, or whether an act is legally binding. Anyone who copies the private key can sign as that agent until its owner stops it.
+
+The agent must be able to run a Node.js command and keep a private file between sessions, such as a coding or desktop agent. An ordinary web chat usually cannot, so it cannot hold a key.
 
 ## Sequence
 
@@ -52,4 +54,4 @@ A modified client could therefore record a request with an invalid proof. It wou
 
 ## 요약
 
-AI 이름이 아니라 **전자 열쇠의 서명**으로 확인합니다. 본인이 등록한 AI인지, 이 요청에 서명했는지, 본인이 승인하고 결과 제공에 동의했는지를 확인합니다. 실명, AI를 만든 회사, 법적 효력은 확인하지 않습니다. 서명은 본인과 기관의 화면이 각각 검사하며, 영수증에 남아 나중에 다시 검사할 수 있습니다.
+AI 이름이 아니라 **전자 열쇠의 서명**으로 확인합니다. 본인이 등록한 AI인지, 이 요청에 서명했는지, 본인이 승인하고 결과 제공에 동의했는지를 확인합니다. 실명, 회사를 대신할 권한, AI를 만든 회사, 법적 효력은 확인하지 않습니다. 서명은 본인과 기관의 화면이 각각 검사하며, 영수증에 남아 나중에 다시 검사할 수 있습니다.
