@@ -108,6 +108,20 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
                 if "Content Security Policy" in m.text and "google.com/images/cleardot.gif" not in m.text else None)
         page.on("dialog", lambda d: d.accept())
         page.goto(SITE + "/?lang=en")
+        if role == "operator":
+            link = page.locator('footer a[href="./licenses.txt"]')
+            expect(link).to_have_text("Software licenses and third-party notices ↗")
+            response = page.request.get(SITE + "/licenses.txt")
+            assert response.ok
+            for phrase in ["Apache License", "firebase@", "BSD-3-Clause", "Oleksii Vasyliev",
+                           "Jake Archibald", "Microsoft Corporation"]:
+                assert phrase in response.text(), phrase
+            agent = page.request.get(SITE + "/agent.mjs")
+            assert agent.ok and "END OF TERMS AND CONDITIONS" in agent.text()
+            click(page, "한국어")
+            expect(link).to_have_text("소프트웨어 라이선스 및 외부 고지 ↗")
+            click(page, "English")
+            ok("license link in both languages, third-party notices and standalone agent license")
         pages[role] = page
         click(page, "Create account")
         page.locator("input[name=email]").fill(email)

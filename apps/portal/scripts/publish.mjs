@@ -78,8 +78,14 @@ for (const index of indexes) {
 const site = `https://${project}.web.app/`;
 const files = {},
   bodies = {};
-// Only ship the four outputs from build.mjs, never unrelated local files.
-for (const name of ["agent.mjs", "index.html", "portal.css", "portal.js"]) {
+// Only ship the named build outputs, never unrelated local files.
+for (const name of [
+  "agent.mjs",
+  "index.html",
+  "licenses.txt",
+  "portal.css",
+  "portal.js",
+]) {
   if (!(await lstat("site/" + name)).isFile())
     throw Error("Expected a regular build output: " + name);
   const bytes = await readFile("site/" + name);

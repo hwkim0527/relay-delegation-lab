@@ -1,5 +1,6 @@
 import { build } from "esbuild";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { portalLicenses } from "./scripts/licenses.mjs";
 
 // `--emulate` needs no Firebase project and builds into local/.
 const emulate = process.argv.includes("--emulate");
@@ -23,8 +24,12 @@ await mkdir(dir, { recursive: true });
 for (const file of ["index.html", "portal.css"])
   await copyFile(file, dir + "/" + file);
 const shared = { bundle: true, legalComments: "inline" };
-await build({
+const portal = await build({
   ...shared,
+  metafile: true,
+  banner: {
+    js: "/*! YesMyAgent · Apache-2.0 · See licenses.txt for third-party notices. */",
+  },
   entryPoints: ["portal.js"],
   minify: true,
   target: "es2022",
@@ -39,9 +44,15 @@ await build({
     ),
   },
 });
-// One readable file, so an agent needs nothing but Node.js.
+const license = await readFile("../../LICENSE", "utf8");
+await writeFile(
+  dir + "/licenses.txt",
+  await portalLicenses(license, portal.metafile.inputs),
+);
+// Keep the license with the standalone download, even if copied offline.
 await build({
   ...shared,
+  footer: { js: "\n/*! YesMyAgent agent · Apache-2.0\n" + license + "\n*/" },
   entryPoints: ["../../packages/proof/cli.ts"],
   platform: "node",
   format: "esm",
