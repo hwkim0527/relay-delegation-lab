@@ -47,7 +47,7 @@ for (const input of Object.keys(bundle.metafile.inputs)) {
     throw Error("Missing license for " + dep);
 }
 let notices =
-  "Relay · AI Delegation Lab\n\n" + (await readFile("LICENSE", "utf8"));
+  "YesMyAgent · AI Delegation Lab\n\n" + (await readFile("LICENSE", "utf8"));
 for (const [pkg, file] of Object.entries(licenses)) {
   notices +=
     "\n\n" +

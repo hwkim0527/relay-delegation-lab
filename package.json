@@ -1,9 +1,9 @@
 {
-  "name": "relay-delegation-lab",
+  "name": "yesmyagent",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "A bilingual, local sandbox for reviewing and verifying AI delegation.",
+  "description": "YesMyAgent is a bilingual TypeScript playground for AI agent permissions, consent and revocation.",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"

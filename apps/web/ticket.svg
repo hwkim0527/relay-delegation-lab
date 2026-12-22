@@ -11,7 +11,7 @@
 <g transform="translate(167 32) rotate(11 177 90)" filter="url(#s)">
 <use href="#pass" fill="#8cdca9"/><rect x="12" y="10" width="331" height="160" rx="9" fill="none" stroke="#146c55"/>
 <path d="M281 10V170" stroke="#146c55" stroke-dasharray="4 4"/>
-<text x="25" y="33" font-family="monospace" font-size="13" letter-spacing="2" fill="#114a38">RELAY • ADMISSION</text>
+<text x="25" y="33" font-family="monospace" font-size="13" letter-spacing="2" fill="#114a38">YesMyAgent • ADMISSION</text>
 </g>
 <g transform="translate(113 70) rotate(-10 177 90)" filter="url(#s)">
 <use href="#pass" fill="url(#paper)"/>

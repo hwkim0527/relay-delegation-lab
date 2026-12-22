@@ -1,4 +1,4 @@
-name: Check Relay and publish demo
+name: Check YesMyAgent and publish demo
 on: [push, pull_request]
 permissions:
   contents: read

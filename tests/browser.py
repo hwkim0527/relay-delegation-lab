@@ -1,4 +1,4 @@
-"""UI checks for a fresh Relay server or the static demo."""
+"""UI checks for a fresh YesMyAgent server or the static demo."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os

@@ -141,5 +141,5 @@ setInterval(
   60000,
 ).unref();
 server.listen(port, "127.0.0.1", () =>
-  console.log("Relay · http://" + host + "/"),
+  console.log("YesMyAgent · http://" + host + "/"),
 );

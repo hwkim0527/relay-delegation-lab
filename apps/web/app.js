@@ -183,7 +183,7 @@ function render() {
   document.documentElement.classList.toggle("big", big);
   const title = t("My delegations", "내 위임 관리");
   $("header").innerHTML = `<div class="wrap">
-  ${button("home", `<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round"><path d="M16 16 25 7a7 7 0 0 1 10 10l-9 9"/><path stroke="#38a676" d="m24 24-9 9A7 7 0 0 1 5 23l9-9"/><path d="M14 26 26 14"/></svg>Relay`, "logo")}
+  ${button("home", `<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round"><path d="M16 16 25 7a7 7 0 0 1 10 10l-9 9"/><path stroke="#38a676" d="m24 24-9 9A7 7 0 0 1 5 23l9-9"/><path d="M14 26 26 14"/></svg>YesMyAgent`, "logo")}
   <nav class="tabs">${[
     ["home", t("Workspace", "홈")],
     ["activity", t("Activity", "활동 기록")],
@@ -245,7 +245,7 @@ function settings() {
   <div class="panel pad stack"><h2>${t("Demo session", "시연 세션")}</h2><p>${t("Reset clears simulated records, receipts and restrictions in this browser session.", "초기화하면 이 세션의 시연 기록과 영수증, 제한을 모두 지웁니다.")}</p>${button("reset", t("Reset demo", "시연 초기화"), "btn danger")}</div></div>`;
 }
 function activity() {
-  return `<div class="block stack"><div class="panel">${state.log.map((e) => `<div class="item">${tile(e.kind || "clock")}<div><strong>${eventLabel(e.type)}</strong><small>${e.kind ? task(e.kind)[0] + " · " + e.id.slice(0, 8) : "Relay"}</small></div><small class="end">${fmt(e.at)} KST</small></div>`).join("") || `<p class="pad">${t("No activity yet.", "아직 기록이 없습니다.")}</p>`}</div>
+  return `<div class="block stack"><div class="panel">${state.log.map((e) => `<div class="item">${tile(e.kind || "clock")}<div><strong>${eventLabel(e.type)}</strong><small>${e.kind ? task(e.kind)[0] + " · " + e.id.slice(0, 8) : "YesMyAgent"}</small></div><small class="end">${fmt(e.at)} KST</small></div>`).join("") || `<p class="pad">${t("No activity yet.", "아직 기록이 없습니다.")}</p>`}</div>
   <h2>${t("Institution receipts", "기관 영수증")}</h2><div class="panel">${state.receipts.map((r) => `<div class="item"><div><strong>${r.action}</strong><small>${r.id}</small></div><small class="end">${fmt(r.at)} KST</small></div>`).join("") || `<p class="pad">${t("No receipts yet.", "아직 영수증이 없습니다.")}</p>`}</div>
   ${button("home", t("Back to workspace", "홈으로"))}</div>`;
 }
@@ -706,8 +706,8 @@ async function handle(command) {
     if (!code)
       return announce(
         t(
-          "Choose a readable Relay QR image.",
-          "읽을 수 있는 Relay QR 이미지를 선택하세요.",
+          "Choose a readable YesMyAgent QR image.",
+          "읽을 수 있는 YesMyAgent QR 이미지를 선택하세요.",
         ),
       );
     return use({ code });
