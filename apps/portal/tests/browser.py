@@ -97,6 +97,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         page.get_by_role("checkbox").check()
         click(page, "Register and send verification")
         sees(page, "Verify your email")
+        sees(page, "It may be in your spam folder.")
+        click(page, "I verified my email")
+        expect(page.locator("#message")).to_contain_text("has not been opened yet")
         codes = api(f"{AUTH}/emulator/v1/projects/{PROJECT}/oobCodes")["oobCodes"]
         code = next(c["oobCode"] for c in codes if c["email"] == email)
         api(f"{AUTH}/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-key", {"oobCode": code}, "POST")

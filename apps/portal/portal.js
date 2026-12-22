@@ -42,6 +42,9 @@ if (EMULATORS) {
   connectFirestoreEmulator(db, "127.0.0.1", EMULATORS.firestore);
 }
 
+// The address Firebase sends account mail from unless a custom domain is set.
+const SENDER = `noreply@${CONFIG.projectId}.firebaseapp.com`;
+
 const $ = (s) => document.querySelector(s);
 const main = $("main");
 let en =
@@ -197,6 +200,7 @@ const hero = () => `<div class="hero"><b class="eyebrow">YESMYAGENT / PILOT</b>
 function verification() {
   paint(`<section class="box stack center"><h2>${t("이메일을 확인하세요", "Verify your email")}</h2><p>${esc(user.email)}</p>
  <p>${t("인증 메일의 링크를 누른 뒤 이 화면으로 돌아오세요. 기관용 권한은 별도 승인 후 열립니다.", "Follow the link in your email, then return here. Institution access requires separate approval.")}</p>
+ <div class="hint"><b>${t("메일이 보이지 않나요?", "Can't find the email?")}</b><p>${t("스팸함으로 갔을 수 있습니다. 스팸함에서는 링크가 눌리지 않을 수 있으니 먼저 <b>스팸 아님</b>을 눌러 받은편지함으로 옮기세요.", "It may be in your spam folder. Links may not work there, so choose <b>Not spam</b> first to move it to your inbox.")}</p><small>${t("보낸 사람", "Sender")} · <code>${esc(SENDER)}</code></small></div>
  ${btn("check", t("인증 완료 후 계속", "I verified my email"), "primary")}${btn("resend", t("인증 메일 다시 받기", "Resend verification"))}</section>`);
 }
 
@@ -384,6 +388,7 @@ const review = (d) =>
 
 function render() {
   clearTimeout(timer);
+  auth.languageCode = en ? "en" : "ko"; // language of account emails
   shell();
   if (!user) return signin();
   if (!user.emailVerified) return verification();
@@ -597,17 +602,30 @@ async function act(cmd, id) {
       const email = main.querySelector("input[name=email]");
       if (!email.reportValidity()) return;
       await sendPasswordResetEmail(auth, email.value.trim());
-      return notice(t("메일함을 확인하세요.", "Check your inbox."));
+      return notice(
+        t(
+          "메일을 보냈습니다. 받은편지함과 스팸함을 확인하세요.",
+          "Email sent. Check your inbox and spam folder.",
+        ),
+      );
     }
     case "resend":
       await sendEmailVerification(user);
-      return notice(t("메일함을 확인하세요.", "Check your inbox."));
+      return notice(
+        t(
+          "메일을 보냈습니다. 받은편지함과 스팸함을 확인하세요.",
+          "Email sent. Check your inbox and spam folder.",
+        ),
+      );
     case "check":
       await user.reload();
       await user.getIdToken(true);
       if (!user.emailVerified)
         return notice(
-          t("아직 인증되지 않았습니다.", "Verification is still pending."),
+          t(
+            "아직 메일의 링크를 누르지 않은 것으로 나옵니다. 스팸함도 확인한 뒤 링크를 눌러 주세요.",
+            "The link in the email has not been opened yet. Check your spam folder, then open the link.",
+          ),
         );
       return enter();
     case "reconnect":
