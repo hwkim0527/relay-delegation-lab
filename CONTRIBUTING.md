@@ -1,4 +1,4 @@
-# Contributing to Relay
+# Contributing to YesMyAgent
 
 The easiest place to start is a decision you found hard to make. Did you know who would see the result? Was it clear whether you had one check left? We welcome reports in English and Korean.
 

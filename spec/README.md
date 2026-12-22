@@ -1,4 +1,4 @@
-# Relay sandbox contract · v1
+# YesMyAgent sandbox contract · v1
 
 Use only the loopback origin printed by the server. Visiting the root sets an HttpOnly, SameSite=Strict demo cookie. The same session simulates all roles. JSON responses from the controller include demo state for the UI. Never give an external verifier access to this controller.
 
@@ -30,6 +30,6 @@ Review and deferred consent each have a five-minute ceiling. Waiting never exten
 | Owner decision | [WebAuthn](https://www.w3.org/TR/webauthn-2/) and [CIBA](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html) | Simulated approval. Bind a fresh authentication to the reviewed terms. |
 | Agent and scope | [KYA-OS](https://blog.identity.foundation/why-dif-said-yes-to-mcp-i/) and [RAR](https://www.rfc-editor.org/rfc/rfc9396.html) | Fixtures must be replaced by verified identity and structured grants. |
 | Request binding | [DPoP](https://www.rfc-editor.org/rfc/rfc9449.html) | No possession proof today. Independently validate the authorized action and target. |
-| Intent | [AP2 and Verifiable Intent](https://fidoalliance.org/fido-alliance-to-develop-standards-for-trusted-ai-agent-interactions/) | Compare issuer, limitations and expiry only. Relay has no payment mandate. |
+| Intent | [AP2 and Verifiable Intent](https://fidoalliance.org/fido-alliance-to-develop-standards-for-trusted-ai-agent-interactions/) | Compare issuer, limitations and expiry only. YesMyAgent has no payment mandate. |
 | Record and issuer | [W3C VC 2.0](https://www.w3.org/TR/vc-data-model-2.0/) | No interoperable signed credential or trust registry. |
 | Organization | [GLEIF vLEI](https://www.gleif.org/en/organizational-identity/lei-vlei/the-verifiable-lei-vlei) | A local switch simulates a finance role. |
