@@ -117,6 +117,7 @@ const server = createServer(async (req, res) => {
     db.exec("COMMIT");
     if (path === "audit-events") return json(200, s.log);
     if (path.startsWith("verifications/")) {
+      if (s.frozen) return json(409, { status: "mismatch" });
       const receipt = s.used[path.slice(14)]?.receipt;
       return receipt ? json(200, receipt) : json(404, { status: "blocked" });
     }

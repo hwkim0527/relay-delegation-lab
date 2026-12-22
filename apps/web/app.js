@@ -21,6 +21,7 @@ let state,
   activeId = "",
   busy = false,
   timer,
+  expiryTimer,
   opener,
   lastSpeech;
 const t = (en, kr) => (ko ? kr : en);
@@ -59,6 +60,7 @@ const fmt = (n) =>
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     hourCycle: "h23",
   });
 const details = (rows) =>
@@ -139,6 +141,51 @@ const eventLabel = (e) =>
   })[e] || e;
 const live = (m) => ["active", "waiting", "review"].includes(m.status);
 const current = () => state.grants.find((m) => m.id === activeId);
+const deadline = (m) => Math.min(m.until, m.waitUntil ?? Infinity);
+const expiryLabel = (m) =>
+  (m.status === "waiting"
+    ? t("Consent deadline", "동의 마감")
+    : t("Expires", "만료")) +
+  " " +
+  fmt(deadline(m)) +
+  " KST";
+function scheduleExpiry() {
+  clearTimeout(expiryTimer);
+  const next = state.grants.reduce(
+    (n, m) => (live(m) ? Math.min(n, deadline(m)) : n),
+    Infinity,
+  );
+  if (Number.isFinite(next))
+    expiryTimer = setTimeout(refreshExpired, Math.max(50, next - Date.now()));
+}
+async function refreshExpired() {
+  clearTimeout(expiryTimer);
+  if (!state) return;
+  if (busy) {
+    expiryTimer = setTimeout(refreshExpired, 100);
+    return;
+  }
+  if (!state.grants.some((m) => live(m) && deadline(m) <= Date.now()))
+    return scheduleExpiry();
+  busy = true;
+  const m = current();
+  if (dialog.open && m && live(m) && deadline(m) <= Date.now())
+    finish("expired");
+  try {
+    await api("state");
+    if (view !== "settings") render();
+  } catch {
+    expiryTimer = setTimeout(refreshExpired, 5000);
+    announce(
+      t(
+        "Could not refresh. Reload to check status.",
+        "상태를 확인하지 못했습니다. 새로고침하세요.",
+      ),
+    );
+  } finally {
+    busy = false;
+  }
+}
 async function localRequest(path, data) {
   const res = await fetch(
     "/v1/" + path,
@@ -159,6 +206,7 @@ async function api(path, data) {
     state = result.state;
     templates = result.templates;
     image = result.image;
+    scheduleExpiry();
   }
   return result;
 }
@@ -222,7 +270,7 @@ function render() {
   }
 }
 function grantRow(m) {
-  return `<div class="item">${tile(m.kind)}<div><strong>${task(m.kind)[0]}</strong><small>${eventLabel(m.status)} · ${m.left}/${m.max} ${t("left", "남음")} · ${fmt(m.until)} KST</small></div>
+  return `<div class="item">${tile(m.kind)}<div><strong>${task(m.kind)[0]}</strong><small>${eventLabel(m.status)} · ${m.left}/${m.max} ${t("left", "남음")} · ${expiryLabel(m)}</small></div>
   <div class="end">${button("open:" + m.id, t("Open", "열기"), "quiet")} ${button("revoke:" + m.id, t("Revoke", "철회"), "btn danger")}</div></div>`;
 }
 function settings() {
@@ -425,7 +473,7 @@ function showGrant() {
         true,
       ) +
         consentText(m.kind) +
-        `<p class="note">${t("Expires", "기한")} ${fmt(m.waitUntil)} KST · ${m.left} ${t("check(s) left", "회 남음")}</p>`,
+        `<p class="note">${expiryLabel(m)} · ${m.left} ${t("check(s) left", "회 남음")}</p>`,
       no() + primary("approve", t("Confirm sharing", "제공 확인")),
     );
     return;
@@ -498,6 +546,16 @@ function showGrant() {
   );
 }
 function finish(status) {
+  if (status === "expired" || current()?.status === "expired")
+    return modal(
+      t("Request expired", "요청 시간이 지났습니다"),
+      t(
+        "The deadline has passed. Start a new request.",
+        "기한이 지났습니다. 새 요청을 시작하세요.",
+      ),
+      "",
+      primary("close", t("Done", "완료")),
+    );
   const note =
     status === "escalated"
       ? t(
@@ -785,7 +843,9 @@ dialog.addEventListener("cancel", (e) => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) window.speechSynthesis?.cancel();
+  else void refreshExpired();
 });
+window.addEventListener("pageshow", () => void refreshExpired());
 window.speechSynthesis?.getVoices();
 async function start() {
   try {
