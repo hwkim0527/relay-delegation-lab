@@ -4,7 +4,7 @@
 //   node scripts/publish.mjs --yes   publish the differences
 import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { call, emulated, firestore, project } from "./google.mjs";
 
@@ -78,7 +78,10 @@ for (const index of indexes) {
 const site = `https://${project}.web.app/`;
 const files = {},
   bodies = {};
-for (const name of (await readdir("site")).sort()) {
+// Only ship the four outputs from build.mjs, never unrelated local files.
+for (const name of ["agent.mjs", "index.html", "portal.css", "portal.js"]) {
+  if (!(await lstat("site/" + name)).isFile())
+    throw Error("Expected a regular build output: " + name);
   const bytes = await readFile("site/" + name);
   const zipped = gzipSync(bytes, { level: 9 });
   const hash = createHash("sha256").update(zipped).digest("hex");

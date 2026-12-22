@@ -6,6 +6,12 @@ Separate accounts for a person, an institution and an operator. A person registe
 
 > **Pilot.** It has not had an independent security review. Use it with people who agreed to take part, and keep names, account numbers and customer data out of it.
 
+## Follow a request
+
+**Go to request** focuses the first card that needs your answer. The member has 30 minutes to respond. Approving the task without disclosure starts a five-minute consent window. Once the member allows disclosure, the institution has five minutes to check. Each card shows its current deadline and remaining time. The server enforces the deadline.
+
+**Stop this agent** blocks all unfinished checks for that agent. The portal also revokes its open requests in the member's latest 100 loaded records so the desk sees the change. Older cards or a disconnected desk can show a previous status until expiry. Completed receipts remain available.
+
 ## Try it on your computer
 
 You need Node.js 24, Java 11 or later, Python with Playwright, and Chrome. No Firebase project or account is used.

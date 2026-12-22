@@ -360,6 +360,21 @@ a {
 .step {
   font-size: 17px;
 }
+.due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+  color: #145d49;
+}
+.todo button {
+  margin-left: auto;
+  flex: none;
+}
+.card[data-next]:focus {
+  outline: 3px solid #167052;
+  outline-offset: 3px;
+}
 .tag.act {
   background: #defaaa;
   color: #234a12;
