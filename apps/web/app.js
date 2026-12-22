@@ -230,7 +230,8 @@ function render() {
   document.documentElement.lang = ko ? "ko" : "en";
   document.documentElement.classList.toggle("big", big);
   const title = t("My delegations", "내 위임 관리");
-  $("header").innerHTML = `<div class="wrap">
+  $("header").innerHTML =
+    `${demo ? `<p class="practice"><b>${t("Practice demo", "연습용 데모")}</b> ${t("Everything here is made up. This is not the real portal.", "모두 지어낸 내용입니다. 실제 포털이 아닙니다.")}</p>` : ""}<div class="wrap">
   ${button("home", `<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round"><path d="M16 16 25 7a7 7 0 0 1 10 10l-9 9"/><path stroke="#38a676" d="m24 24-9 9A7 7 0 0 1 5 23l9-9"/><path d="M14 26 26 14"/></svg>YesMyAgent`, "logo")}
   <nav class="tabs">${[
     ["home", t("Workspace", "홈")],

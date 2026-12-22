@@ -84,6 +84,14 @@ header {
   background: white;
   border-bottom: 1px solid var(--line);
 }
+.practice {
+  margin: 0;
+  padding: 9px 4.5vw;
+  background: #ffe7a8;
+  color: #4d3600;
+  font-size: 0.95rem;
+  text-align: center;
+}
 .wrap,
 main {
   width: min(1110px, 91vw);

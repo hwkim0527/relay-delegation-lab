@@ -2,7 +2,7 @@
 
 Run with: npm run test:browser (needs Python, Playwright, Chrome and Java)
 """
-import json, os, re, shutil, subprocess, tempfile, threading, uuid
+import json, os, re, shutil, subprocess, tempfile, threading, time, uuid
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -16,6 +16,7 @@ ports = settings["emulators"]
 AUTH = f"http://127.0.0.1:{ports['auth']['port']}"
 STORE = f"127.0.0.1:{ports['firestore']['port']}"
 PROJECT = "demo-yesmyagent"
+CHECK = "Check the approval (once)"
 NODE = shutil.which("node")
 # Serve the production headers, plus the two emulator addresses.
 HEADERS = {h["key"]: h["value"] for h in settings["hosting"]["headers"][0]["headers"]}
@@ -69,6 +70,23 @@ def click(page, name):
 
 def sees(page, text):
     expect(page.locator("main")).to_contain_text(text)
+
+
+def todo(page, text, act):
+    """The line that says what to do now, and whether this person has to act."""
+    expect(page.locator(".todo")).to_contain_text(text)
+    expect(page.locator(".todo.act")).to_have_count(1 if act else 0)
+
+
+def left(page, selector):
+    return page.locator(selector).first.bounding_box()["x"]
+
+
+def shoot(page, name):
+    """The same moment in Korean, for a person to look at."""
+    click(page, "한국어")
+    page.screenshot(path=SHOTS / f"{name}.png", full_page=True)
+    click(page, "English")
 
 
 def ok(text):
@@ -132,6 +150,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         ok("the operator script previews, sets one operator and never replaces it")
         ok("three accounts sign up and verify their email under the production security headers")
 
+        todo(owner, "Register your agent.", True)
+        sees(owner, "If you work for an institution, choose “Institution” above.")
+        todo(boss, "No institution is waiting", False)
         mine = Agent(Path(temp, "mine"))
         owner.locator("#agent [name=name]").fill("Desk helper")
         owner.locator("#agent [name=key]").fill(mine.key)
@@ -139,6 +160,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         code = owner.locator(".agent code").inner_text()
         expect(owner.locator("#agent [name=key]")).to_have_value("")
         mine("link", code)
+        todo(owner, "New requests appear here on their own.", False)
         ok("the owner registers a key made by the downloadable agent tool")
 
         owner.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError')); }")
@@ -149,12 +171,16 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         owner.evaluate("() => { navigator.clipboard.writeText = () => Promise.resolve(); }")
         click(owner, "Copy connection code")
         expect(owner.locator("#message")).to_have_text("Copied.")
+        expect(owner.locator("#message")).to_be_empty(timeout=9000)
         ok("a browser that blocks copying shows the text to copy instead of an error")
 
         click(org, "Institution")
+        todo(org, "Enter your institution's name and apply.", True)
         org.locator("[name=name]").fill("Exmaple Bank")
         click(org, "Submit application")
         sees(org, "Pending review")
+        todo(org, "The operator is reviewing", False)
+        todo(boss, "Institutions waiting for review: 1.", True)
         click(boss, "Decline")
         sees(org, "You can correct it and apply again")
         org.locator("[name=name]").fill("Example Bank & Co.")
@@ -163,19 +189,30 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         sees(boss, "Example Bank & Co.")
         click(boss, "Approve after verification")
         expect(org.locator("[name=code]")).to_be_visible()
+        todo(org, "When a member's agent contacts you", False)
         ok("a declined institution corrects its application, and every screen updates by itself")
 
         ask("filing", mine, code)
         sees(owner, "Your registered agent signed this exact request.")
         expect(owner).to_have_title(re.compile(r"^\(1\) "))
-        owner.screenshot(path=SHOTS / "request.png", full_page=True)
+        todo(owner, "Requests that need your answer: 1.", True)
+        sees(owner, "Example Bank & Co. is waiting for your answer. Approve if you gave Desk helper this task.")
+        todo(org, "Waiting for the member's answer.", False)
+        sees(org, "There is nothing to press now.")
+        sees(org, "Waiting for the member")
+        expect(org.locator("main button.primary")).to_have_count(0)
+        assert left(owner, "article") < left(owner, "#add")
+        shoot(org, "1-institution-waits")
+        shoot(owner, "2-owner-is-asked")
         owner.set_viewport_size({"width": 375, "height": 760})
         assert owner.locator("article").bounding_box()["y"] < owner.locator("#add").bounding_box()["y"]
         owner.set_viewport_size({"width": 1180, "height": 900})
         click(owner, "Approve")
-        sees(owner, "Awaiting disclosure consent")
+        sees(owner, "the institution cannot check it yet. Allow disclosure to finish.")
+        todo(owner, "Requests that need your answer: 1.", True)
         sees(org, "hidden until consent")
-        expect(org.get_by_role("button", name="Use one check")).to_have_count(0)
+        sees(org, "has not agreed to share it. Nothing to press now.")
+        expect(org.get_by_role("button", name=CHECK)).to_have_count(0)
         assert "Desk helper" not in org.locator("main").inner_text()
         ok("approval without consent keeps the agent hidden and unusable")
 
@@ -185,23 +222,37 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         sees(org, "The signature matches the agent this member registered.")
         expect(org.locator("[name=code]")).to_have_value("half typed")
         expect(org.locator("[name=code]")).to_be_focused()
-        click(org, "Use one check")
-        sees(owner, "Used once")
+        assert left(org, "article") > left(org, "[name=code]"), "the form moved while someone was typing"
+        todo(org, "Approved and ready to check: 1.", True)
+        todo(owner, "New requests appear here on their own.", False)
+        sees(owner, "It is Example Bank & Co.'s turn to check.")
+        assert left(owner, "article") < left(owner, "#add"), "the card moved after the owner's last press"
+        org.locator("[name=code]").fill("")
+        shoot(org, "3-institution-can-check")
+        click(org, CHECK)
+        sees(owner, "Example Bank & Co. checked your approval. It cannot be used again.")
+        sees(org, "You checked the member's approval. It cannot be used again.")
+        todo(org, "When a member's agent contacts you", False)
+        assert left(org, "article") < left(org, "[name=code]"), "the card moved after the institution's check"
         for page in (org, owner):
             click(page, "View receipt")
             sees(page, "The agent's signature in this receipt was checked again.")
-        org.screenshot(path=SHOTS / "institution.png", full_page=True)
+        shoot(org, "4-institution-done")
+        org.reload()
+        expect(org.get_by_role("button", name="Institution", exact=True)).to_have_attribute("aria-current", "page")
+        sees(org, "You checked the member's approval.")
         ok("one check is spent, both receipts verify, and a live update keeps typed text")
 
         # Someone else's key signs a request that names the owner's agent.
         thief = Agent(Path(temp, "thief"))
         thief("link", code)
         ask("booking", thief, code)
-        sees(owner, "Your agent did not sign this. Decline it.")
+        sees(owner, "This request did not come from your agent. Decline it.")
+        todo(owner, "Requests that need your answer: 1.", True)
         expect(owner.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
-        owner.screenshot(path=SHOTS / "impostor.png", full_page=True)
+        shoot(owner, "5-owner-sees-impostor")
         click(owner, "Decline")
-        sees(org, "Declined or revoked")
+        sees(org, "The member declined or took back the approval.")
         ok("a request signed by another key cannot be approved")
 
         ask("queue", mine, code)
@@ -211,16 +262,18 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         expect(owner.locator("#message")).to_contain_text("Cannot reach the server", timeout=30000)
         owner.context.set_offline(False)
         owner.wait_for_timeout(4000)
-        sees(owner, "Awaiting approval")
+        sees(owner, "Your answer needed")
         expect(owner.get_by_role("button", name="Approve", exact=True)).to_be_enabled()
         ok("approving while offline fails and is not sent later")
 
         owner.locator("article input[type=checkbox]").check()
         click(owner, "Approve")
-        expect(org.get_by_role("button", name="Use one check")).to_be_visible()
+        expect(org.get_by_role("button", name=CHECK)).to_be_visible()
         click(owner, "Stop this agent")
         sees(owner, "Stopped agents")
-        click(org, "Use one check")
+        sees(owner, "This agent is stopped. The request cannot go further.")
+        todo(owner, "Register your agent.", True)
+        click(org, CHECK)
         expect(org.locator("#message")).to_contain_text("could not be completed")
         assert org.get_by_role("button", name="View receipt").count() == 1
         ok("approval and consent in one step, then stopping the agent blocks the open check")
@@ -231,10 +284,28 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), name
             page.screenshot(path=SHOTS / f"{name}.png", full_page=True)
         sees(owner, "정지한 AI")
+        expect(owner.locator("footer a[href*='github.io']")).to_have_count(0)
         ok("Korean on a 360 px screen without sideways scrolling")
+
+        click(boss, "Suspend")
+        todo(org, "기관 승인이 정지되었습니다.", True)
+        sees(org, "기관 승인이 정지되어 확인할 수 없습니다.")
+        expect(org.get_by_role("button", name="고객의 승인 확인하기")).to_have_count(0)
+        org.screenshot(path=SHOTS / "institution-suspended.png", full_page=True)
+        for page, line in (
+            (org, "Time ran out. Send a new request if it is still needed."),
+            (owner, "Time ran out. If it is still needed, the institution has to ask again."),
+        ):
+            page.clock.set_fixed_time(time.time() + 6 * 60)
+            click(page, "English")
+            sees(page, line)
+            click(page, "한국어")
+        org.screenshot(path=SHOTS / "institution-expired.png", full_page=True)
+        ok("a suspended institution and a request out of time say so, with nothing to press")
 
         click(owner, "로그아웃")
         sees(owner, "내 AI인지")
+        expect(owner.locator("footer a[href*='github.io']")).to_be_visible()
         assert "Desk helper" not in owner.content()
         owner.locator("footer summary").click()
         # Readable as text, because a mail link does nothing without a mail app.
