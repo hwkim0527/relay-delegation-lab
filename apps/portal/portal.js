@@ -211,7 +211,7 @@ function signin() {
     );
   paint(`<div class="grid">${hero()}
  <section class="box stack"><div class="row"><h2>${register ? t("계정 만들기", "Create account") : t("로그인", "Sign in")}</h2><span class="tag">${t("개인 · 기관", "Individuals & institutions")}</span></div>
- <p>${t("기관 담당자도 개인 계정으로 가입한 후 기관 등록을 신청하세요.", "Institution staff can apply for access after creating a personal account.")}</p>
+ <p>${register ? t("기관 담당자도 개인 계정으로 가입한 후 기관 등록을 신청하세요.", "Institution staff can apply for access after creating a personal account.") : t("기관 업무를 하려면 기관 등록을 신청한 이메일로 로그인하세요. 로그인은 이 탭에서만 유지됩니다.", "For the institution desk, sign in with the email used to apply. Sign-in is specific to this tab.")}</p>
  <form id="account"><label>${t("이메일", "Email")}<input name="email" type="email" required autocomplete="email"></label>
  <label>${t("비밀번호", "Password")}<input name="password" type="password" required minlength="${register ? 12 : 1}" autocomplete="${register ? "new-password" : "current-password"}"></label>
  ${register ? `<small>${t("12자 이상을 사용하세요. 이메일 인증이 필요합니다.", "Use at least 12 characters. Email verification is required.")}</small><label class="check"><input type="checkbox" name="agree" required>${t("아래 데이터 안내를 읽었으며 시범 운영 범위에 동의합니다.", "I have read the data notice and agree to the pilot scope.")}</label>` : ""}
@@ -705,9 +705,17 @@ function render() {
     : manage
       ? t("기관 심사", "Institution review")
       : t("기관 창구", "Institution desk");
-  paint(`<div class="stack"><div class="row"><div><h1>${title}</h1><small>${esc(user.email)}</small></div>${broken ? btn("reconnect", t("다시 연결", "Reconnect")) : ""}</div>
+  const role = admin
+    ? t("운영자 계정", "Operator account")
+    : !personal && loaded && institution?.state === "active"
+      ? t("기관 담당자", "Institution staff")
+      : "";
+  // Session persistence is tab-scoped. Prevent the new tab from inheriting
+  // the operator's sessionStorage when opening a second sign-in.
+  paint(`<div class="stack"><div class="row"><div><h1>${title}</h1><small>${role ? `<strong>${role}</strong> · ` : ""}${esc(user.email)}</small></div>${broken ? btn("reconnect", t("다시 연결", "Reconnect")) : ""}</div>
  ${stale && !broken ? `<p class="hint">${t("연결이 끊겼습니다. 마지막으로 확인한 상태이며 다시 연결되면 갱신됩니다.", "Connection lost. You are seeing the last known state. It updates when the connection returns.")}</p>` : ""}
  <nav>${tab("personal", t("개인", "Personal"))}${admin ? tab("admin", t("기관 심사", "Applications")) : tab("desk", t("기관", "Institution"))}</nav>
+ ${admin ? `<small>${t("이 계정은 기관 가입을 심사합니다. 고객에게 요청을 보내려면 기관 담당자 계정이 필요합니다.", "This account reviews applications. To request a member’s approval, use the institution’s account.")} <a href="./?lang=${en ? "en" : "ko"}" target="_blank" rel="noopener noreferrer">${t("새 탭에서 기관 로그인 ↗", "Sign in as staff in a new tab ↗")}</a></small>` : ""}
  ${todo()}
  <div class="grid"><div class="stack">${personal ? myAgents() : manage ? `<div class="box stack"><h2>${t("기관 확인", "Institution review")}</h2><p>${t("담당자의 재직과 권한을 별도 채널로 확인한 후 승인하세요. 기관 정지는 미사용 위임의 확인도 중지합니다.", "Verify employment and authority independently before approval. Suspension blocks further checks.")}</p></div>` : desk()}</div>
  <div class="stack ${front ? "first" : ""}"><h2>${manage ? t("기관 목록", "Applications") : personal ? t("받은 요청", "Received requests") : t("보낸 요청", "Sent requests")}</h2>
