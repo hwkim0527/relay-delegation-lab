@@ -141,6 +141,16 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         mine("link", code)
         ok("the owner registers a key made by the downloadable agent tool")
 
+        owner.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError')); }")
+        click(owner, "Copy connection code")
+        expect(owner.locator("#message")).to_contain_text("blocked copying")
+        expect(owner.locator("#message textarea")).to_have_value(code)
+        assert owner.evaluate("document.activeElement.selectionEnd") == len(code)
+        owner.evaluate("() => { navigator.clipboard.writeText = () => Promise.resolve(); }")
+        click(owner, "Copy connection code")
+        expect(owner.locator("#message")).to_have_text("Copied.")
+        ok("a browser that blocks copying shows the text to copy instead of an error")
+
         click(org, "Institution")
         org.locator("[name=name]").fill("Exmaple Bank")
         click(org, "Submit application")

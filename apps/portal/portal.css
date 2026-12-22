@@ -243,6 +243,18 @@ summary {
   z-index: 2;
   white-space: pre-line;
 }
+#message textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #f0cf88;
+  border-radius: 8px;
+  font:
+    15px Consolas,
+    monospace;
+}
 code {
   font:
     15px Consolas,
