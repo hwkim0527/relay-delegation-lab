@@ -335,6 +335,45 @@ a {
 .box a {
   text-underline-offset: 3px;
 }
+/* What to do now. Bright only when this person has to act. */
+.todo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 16px 20px;
+  border: 1px solid #dbe5dc;
+  border-radius: 14px;
+  background: #eaf1ea;
+}
+.todo b {
+  flex: none;
+}
+.todo.act {
+  background: #defaaa;
+  border-color: #a9cf62;
+  font-size: 18px;
+}
+.todo.act p,
+.step {
+  color: #122f29;
+}
+.step {
+  font-size: 17px;
+}
+.tag.act {
+  background: #defaaa;
+  color: #234a12;
+}
+.check small {
+  display: block;
+  margin-top: 4px;
+}
+label small {
+  font-weight: 400;
+}
+.grid .first {
+  order: -1;
+}
 @media (max-width: 800px) {
   .grid {
     grid-template-columns: 1fr;
@@ -342,8 +381,12 @@ a {
   .grid .hero {
     order: 2;
   }
-  .grid .first {
-    order: -1;
+  .todo {
+    display: grid;
+    padding: 14px 16px;
+  }
+  .todo.act {
+    font-size: 16px;
   }
   .bar {
     padding: 12px 0;

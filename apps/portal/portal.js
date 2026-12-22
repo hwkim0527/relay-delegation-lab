@@ -63,12 +63,29 @@ const esc = (v) =>
   );
 const btn = (key, label, css = "") =>
   `<button type="button" data-cmd="${esc(key)}" class="${css}">${label}</button>`;
-const notice = (text) => ($("#message").textContent = text);
+let fade;
+const notice = (text) => {
+  clearTimeout(fade);
+  $("#message").textContent = text;
+};
+// Good news goes away by itself, so it cannot be mistaken for the current state.
+const done = (text) => {
+  notice(text);
+  fade = setTimeout(() => notice(""), 6000);
+};
 const fmt = (time) =>
   new Date(time).toLocaleString(en ? "en-GB" : "ko-KR", {
     timeZone: "Asia/Seoul",
     hourCycle: "h23",
   }) + " KST";
+const clock = (time) => {
+  const at = new Date(time).toLocaleTimeString(en ? "en-GB" : "ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return t(`${at}까지 (한국 시간)`, `${at} KST`);
+};
 const ref = (path, id) => doc(db, path, id);
 
 let ready = !!EMULATORS,
@@ -84,6 +101,7 @@ let ready = !!EMULATORS,
   stale = false,
   broken = false,
   busy = false,
+  front = false, // requests are shown first on this tab
   round = 0,
   stops = [],
   timer;
@@ -101,12 +119,7 @@ const words = {
   denied: ["등록 거절", "Registration declined"],
   active: ["승인된 기관", "Approved institution"],
   suspended: ["승인 정지", "Suspended"],
-  requested: ["본인 승인 대기", "Awaiting approval"],
-  approved: ["공유 동의 대기", "Awaiting disclosure consent"],
-  shared: ["기관 확인 대기", "Ready for one check"],
-  used: ["사용 완료", "Used once"],
-  expired: ["기한 만료", "Expired"],
-  revoked: ["거절 또는 철회", "Declined or revoked"],
+  revoked: ["거절 또는 취소", "Declined or revoked"],
 };
 const text = (key) =>
   Object.hasOwn(words, key) ? t(...words[key]) : t("알 수 없음", "Unknown");
@@ -153,10 +166,13 @@ function paint(html) {
 const lock = (on) =>
   document.querySelectorAll("button").forEach((b) => (b.disabled = on));
 
+// Things on this tab that need this person to act.
 const waiting = () =>
-  section === "personal"
-    ? rows.filter((d) => ["requested", "approved"].includes(status(d))).length
-    : 0;
+  !loaded
+    ? 0
+    : rows.filter((d) =>
+        section === "admin" ? d.state === "pending" : step(d).act,
+      ).length;
 function shell() {
   document.documentElement.lang = en ? "en" : "ko";
   document.title =
@@ -168,7 +184,7 @@ function shell() {
   $("#logout").textContent = t("로그아웃", "Sign out");
   const open = $("footer details")?.open;
   $("footer").innerHTML =
-    `<div class="stack"><div class="row"><b>YesMyAgent · ${t("시범 운영", "Pilot")}</b><a target="_blank" rel="noopener" href="${DEMO}?lang=${en ? "en" : "ko"}">${t("가입 없이 가상 데모 열기 ↗", "Try the simulation without an account ↗")}</a></div>
+    `<div class="stack"><div class="row"><b>YesMyAgent · ${t("시범 운영", "Pilot")}</b>${user ? "" : `<a target="_blank" rel="noopener" href="${DEMO}?lang=${en ? "en" : "ko"}">${t("연습용 데모 구경하기 (다른 사이트) ↗", "Try the practice demo (separate site) ↗")}</a>`}</div>
  <p>${t("AI가 등록된 전자 열쇠를 가졌는지와 본인의 위임 여부만 확인합니다. 실명 확인, 계좌·결제, 기관 내부 시스템과는 연결되지 않습니다. 민감한 정보를 입력하지 마세요.", "This pilot checks that an agent holds a registered key and that its owner agreed. It does not prove legal identity, move money or connect to institutional systems. Do not enter sensitive information.")}</p>
  <details><summary>${t("데이터와 이용 범위", "Data and scope")}</summary><p>${t("Firebase Authentication이 이메일과 로그인 정보를 관리합니다. 서울 Firestore에는 회원 번호, 기관 신청 정보, AI 이름과 공개 열쇠, 업무 종류, 서명, 시각과 처리 기록을 보관합니다. 기관 신청 정보는 운영자와 신청자에게만 보입니다. AI 이름과 공개 열쇠는 본인이 결과 제공에 동의한 기관에만 전달됩니다. 비밀 열쇠는 수집하지 않습니다. 철회해도 이미 생성된 기록은 지워지지 않으며 시범 운영 중에는 자동으로 삭제되지 않습니다.", "Firebase Authentication manages email and sign-in. Firestore in Seoul stores member IDs, institution applications, agent names and public keys, task types, signatures, timestamps and decisions. Only the applicant and the operator see an application. An agent's name and public key reach an institution only after the owner agrees to share. Private keys are never collected. Revocation does not erase history, and pilot records do not delete themselves.")} ${t("문의 및 삭제 요청", "Contact and deletion requests")}: <a href="${esc(CONTACT)}" target="_blank" rel="noopener">${esc(CONTACT.replace(/^mailto:/, ""))}</a></p></details></div>`;
   if (open) $("footer details").open = true;
@@ -178,8 +194,8 @@ function signin() {
   if (!ready)
     return paint(
       `<div class="grid">${hero()}<section class="box stack"><span class="eyebrow">YESMYAGENT / PILOT</span><h2>${t("로그인 준비 중", "Sign-in is not available yet")}</h2>
- <p>${t("계정 인증 서비스가 연결되면 이곳에서 가입할 수 있습니다. 지금은 가상 데모에서 위임 절차를 확인하세요.", "You can register here once authentication is available. In the meantime, try the simulation with fictional data.")}</p>
- <a href="${DEMO}?lang=${en ? "en" : "ko"}">${t("가상 데모 열기", "Open simulation")} ↗</a>
+ <p>${t("계정 인증 서비스가 연결되면 이곳에서 가입할 수 있습니다. 지금은 연습용 데모에서 절차를 구경할 수 있습니다.", "You can register here once authentication is available. In the meantime, try the practice demo with fictional data.")}</p>
+ <a href="${DEMO}?lang=${en ? "en" : "ko"}">${t("연습용 데모 열기 (다른 사이트)", "Open the practice demo (separate site)")} ↗</a>
  ${btn("reload", t("연결 다시 확인", "Check again"))}</section></div>`,
     );
   paint(`<div class="grid">${hero()}
@@ -231,24 +247,174 @@ async function inspect() {
 const valid = (label) => `<p class="proof ok">✓ ${label}</p>`;
 const invalid = (label) => `<p class="proof bad">✕ ${label}</p>`;
 
-function grant(d) {
+const facts = (d) => {
   const own = mine(d),
     now = status(d),
     open = ["requested", "approved", "shared"].includes(now),
-    bot = own && registered(d),
-    stopped = own && open && bot?.state !== "active",
-    good = signature(d),
-    commands = [];
-  let proof = "",
-    consent = "";
-  if (own && stopped)
-    proof = invalid(
+    bot = own && registered(d);
+  return {
+    own,
+    now,
+    open,
+    bot,
+    stopped: own && open && bot?.state !== "active",
+    good: signature(d),
+  };
+};
+// Whose turn it is, told to the person reading. The buttons in grant() use the
+// same facts, so this never names a button that is not there.
+function step(d) {
+  const { own, now, open, bot, stopped, good } = facts(d);
+  const say = (tag, line, act = false) => ({ tag, line, act });
+  const org = esc(d.orgName);
+  if (now === "revoked")
+    return own
+      ? say(
+          t("거절 또는 취소함", "Declined or revoked"),
+          t(
+            "거절했거나 승인을 취소한 요청입니다. 기관에서 쓸 수 없습니다.",
+            "You declined this or took back your approval. The institution cannot use it.",
+          ),
+        )
+      : say(
+          t("고객이 거절 또는 취소", "Declined or revoked"),
+          t(
+            "고객이 거절했거나 승인을 취소했습니다. 이 AI의 요청을 처리하지 마세요.",
+            "The member declined or took back the approval. Do not act for this agent.",
+          ),
+        );
+  if (now === "expired")
+    return say(
+      t("시간 지남", "Expired"),
+      own
+        ? t(
+            "시간이 지나 끝났습니다. 아직 필요하면 기관에서 새로 요청해야 합니다.",
+            "Time ran out. If it is still needed, the institution has to ask again.",
+          )
+        : t(
+            "시간이 지나 쓸 수 없습니다. 아직 필요하면 새로 요청하세요.",
+            "Time ran out. Send a new request if it is still needed.",
+          ),
+    );
+  if (now === "used")
+    return say(
+      t("확인 완료", "Checked"),
+      own
+        ? t(
+            `${org}에서 내 승인을 확인했습니다. 이 승인은 다시 쓸 수 없습니다.`,
+            `${org} checked your approval. It cannot be used again.`,
+          )
+        : t(
+            "고객의 승인을 확인했습니다. 이 승인은 다시 쓸 수 없습니다.",
+            "You checked the member's approval. It cannot be used again.",
+          ),
+    );
+  if (stopped)
+    return say(
+      t("진행 안 됨", "Blocked"),
       t(
         "정지한 AI의 요청입니다. 더 진행되지 않습니다.",
         "This agent is stopped. The request cannot go further.",
       ),
     );
-  else if (good)
+  if (open && good === false)
+    return own
+      ? say(
+          t("거절하세요", "Decline this"),
+          t(
+            "내 AI가 보낸 요청이 아닙니다. 거절하세요.",
+            "This request did not come from your agent. Decline it.",
+          ),
+          true,
+        )
+      : say(
+          t("처리하지 마세요", "Do not proceed"),
+          t("이 AI의 요청을 처리하지 마세요.", "Do not act for this agent."),
+        );
+  if (own) {
+    if (!good)
+      return say(
+        t("서명 확인 중", "Checking signature"),
+        t(
+          "AI의 서명을 확인하고 있습니다.",
+          "The agent's signature is being checked.",
+        ),
+      );
+    if (now === "requested")
+      return say(
+        t("내가 답할 차례", "Your answer needed"),
+        t(
+          `${org}에서 답을 기다립니다. ${esc(bot.name)}에게 이 일을 맡겼으면 승인하고, 맡긴 적이 없으면 거절하세요.`,
+          `${org} is waiting for your answer. Approve if you gave ${esc(bot.name)} this task. Decline if you did not.`,
+        ),
+        true,
+      );
+    if (now === "approved")
+      return say(
+        t("한 번 더 눌러야 함", "One more step"),
+        t(
+          "승인했지만 기관은 아직 확인할 수 없습니다. 기관에 알리는 데 동의해야 끝납니다.",
+          "You approved, but the institution cannot check it yet. Allow disclosure to finish.",
+        ),
+        true,
+      );
+    return say(
+      t("내 할 일 끝", "Your part is done"),
+      t(
+        `하실 일은 끝났습니다. 이제 ${org}에서 확인할 차례입니다.`,
+        `Nothing more to do. It is ${org}'s turn to check.`,
+      ),
+    );
+  }
+  if (now === "requested")
+    return say(
+      t("고객의 답을 기다리는 중", "Waiting for the member"),
+      t(
+        "고객에게 물어보는 중입니다. 지금은 누를 것이 없습니다.",
+        "The member has been asked. There is nothing to press now.",
+      ),
+    );
+  if (now === "approved")
+    return say(
+      t("고객의 동의를 기다리는 중", "Waiting for consent"),
+      t(
+        "고객이 승인했지만 알려도 좋다는 동의가 아직 없습니다. 지금은 누를 것이 없습니다.",
+        "The member approved but has not agreed to share it. Nothing to press now.",
+      ),
+    );
+  if (institution?.state !== "active")
+    return say(
+      t("확인할 수 없음", "Checks paused"),
+      t(
+        "기관 승인이 정지되어 확인할 수 없습니다. 운영자에게 문의하세요.",
+        "This institution is not approved right now. Contact the operator.",
+      ),
+    );
+  if (!good)
+    return say(
+      t("서명 확인 중", "Checking signature"),
+      t(
+        "AI의 서명을 확인하고 있습니다.",
+        "The agent's signature is being checked.",
+      ),
+    );
+  return say(
+    t("지금 확인하세요", "Ready to check"),
+    t(
+      "고객이 승인했습니다. 아래 버튼을 한 번 누르면 확인이 끝납니다.",
+      "The member approved. Press the button below once to finish.",
+    ),
+    true,
+  );
+}
+
+function grant(d) {
+  const { own, now, open, bot, stopped, good } = facts(d),
+    turn = step(d),
+    commands = [];
+  let proof = "",
+    consent = "";
+  if (good && !stopped)
     proof = valid(
       own
         ? t(
@@ -256,35 +422,27 @@ function grant(d) {
             "Your registered agent signed this exact request.",
           )
         : t(
-            "본인이 등록한 AI의 서명이 맞습니다.",
+            "고객이 등록한 AI의 서명이 맞습니다.",
             "The signature matches the agent this member registered.",
           ),
     );
-  else if (good === false)
+  else if (good === false && !stopped)
     proof = invalid(
       own
-        ? t(
-            "내 AI의 서명이 아닙니다." + (open ? " 거절하세요." : ""),
-            "Your agent did not sign this." + (open ? " Decline it." : ""),
-          )
-        : t(
-            "서명이 맞지 않습니다. 이 AI의 요청을 처리하지 마세요.",
-            "The signature does not match. Do not act for this agent.",
-          ),
+        ? t("내 AI의 서명이 아닙니다.", "Your agent did not sign this.")
+        : t("서명이 맞지 않습니다.", "The signature does not match."),
     );
-  else if (!own && open)
-    proof = `<p class="hint">${t("본인이 결과 제공에 동의하면 AI 서명을 확인합니다.", "The agent's signature is checked once the member agrees to share.")}</p>`;
 
   if (own && good && !stopped) {
     if (now === "requested") {
-      consent = `<label class="check"><input type="checkbox" name="consent-${esc(d.id)}">${t("이 기관에 AI 이름과 공개 열쇠, 위임 확인 결과를 제공하는 데 동의합니다. 선택하지 않으면 위임만 승인되고 기관은 아직 확인할 수 없습니다.", "Share the agent's name, public key and this approval with the institution. If you leave this empty, you approve the task but the institution cannot check it yet.")}</label>`;
+      consent = `<label class="check"><input type="checkbox" name="consent-${esc(d.id)}"><span>${t(`${esc(d.orgName)}에 AI 이름, 공개 열쇠, 승인 사실을 알려도 좋습니다.`, `Tell ${esc(d.orgName)} the agent's name, its public key and that I approved.`)}<small>${t("체크하지 않으면 승인만 되고, 기관은 아직 확인할 수 없습니다.", "If you leave this empty, you approve the task but the institution cannot check it yet.")}</small></span></label>`;
       commands.push(btn("approve:" + d.id, t("승인", "Approve"), "primary"));
     }
     if (now === "approved")
       commands.push(
         btn(
           "share:" + d.id,
-          t("결과 제공에 동의", "Allow disclosure"),
+          t("기관에 알리는 데 동의", "Allow disclosure"),
           "primary",
         ),
       );
@@ -293,25 +451,31 @@ function grant(d) {
     commands.push(
       btn(
         "revoke:" + d.id,
-        now === "requested" ? t("거절", "Decline") : t("철회", "Revoke"),
+        now === "requested" ? t("거절", "Decline") : t("승인 취소", "Revoke"),
         "negative",
       ),
     );
   if (!own && now === "shared" && good && institution?.state === "active")
     commands.push(
-      btn("use:" + d.id, t("위임 1회 확인", "Use one check"), "primary"),
+      btn(
+        "use:" + d.id,
+        t("고객의 승인 확인하기 (한 번만)", "Check the approval (once)"),
+        "primary",
+      ),
     );
   if (now === "used")
     commands.push(btn("receipt:" + d.id, t("영수증 보기", "View receipt")));
 
   const limit = deadline(d);
   const name = own ? bot?.name : d.agentName;
-  return `<article class="box card stack"><div class="row"><h2>${text(d.action)}</h2><span class="tag">${text(now)}</span></div>
- <div><b>${own ? esc(d.orgName) : t("회원", "Member") + " · " + esc(d.owner)}</b><p>AI · ${name ? esc(name) : t("동의 전에는 표시하지 않습니다", "hidden until consent")}</p><small>${t("위임 번호", "Grant ID")} <code>${esc(d.id)}</code> · ${fmt(d.created.toMillis())} · ${t("조회 1회", "One check")}</small></div>
+  return `<article class="box card stack"><div class="row"><h2>${text(d.action)}</h2><span class="tag ${turn.act ? "act" : ""}">${turn.tag}</span></div>
+ <p class="step">${turn.line}</p>
+ <div><b>${own ? esc(d.orgName) : t("회원 번호", "Member") + " · " + esc(d.owner)}</b><p>AI · ${name ? esc(name) : t("고객이 동의하기 전에는 표시하지 않습니다", "hidden until consent")}</p></div>
  ${proof}
- ${Number.isFinite(limit) ? `<b>${now === "approved" ? t("동의 마감", "Consent deadline") : t("기한", "Deadline")} · ${fmt(limit)}</b>` : ""}
+ ${Number.isFinite(limit) && open && !stopped ? `<b>${t("기한", "Deadline")} · ${clock(limit)}</b>` : ""}
  ${consent}
- ${commands.length ? `<div class="controls">${commands.join("")}</div>` : ""}${receiptText(d)}</article>`;
+ ${commands.length ? `<div class="controls">${commands.join("")}</div>` : ""}${receiptText(d)}
+ <small>${t("요청 번호", "Request ID")} <code>${esc(d.id)}</code> · ${fmt(d.created.toMillis())}</small></article>`;
 }
 function receiptText(d) {
   const r = receipts.get(d.id);
@@ -370,21 +534,110 @@ function desk() {
   if (institution.state === "denied")
     return `<section class="box stack">${head}<p>${t("신청이 거절되었습니다. 내용을 고쳐 다시 신청할 수 있습니다.", "This application was declined. You can correct it and apply again.")}</p>${form(t("다시 신청", "Apply again"))}</section>`;
   if (institution.state !== "active")
-    return `<section class="box stack">${head}<p>${institution.state === "pending" ? t("운영자가 확인하면 이 화면이 바뀝니다.", "This page changes when the operator finishes the review.") : t("새 요청과 위임 확인이 중지되었습니다. 운영자에게 문의하세요.", "New requests and checks are paused. Contact the operator.")}</p></section>`;
+    return `<section class="box stack">${head}<p>${institution.state === "pending" ? t("승인되면 고객의 AI를 확인할 수 있습니다.", "Once approved, you can check your members' agents.") : t("새 요청과 승인 확인이 중지되었습니다.", "New requests and checks are paused.")}</p></section>`;
   if (!draft)
     return `<section class="box stack">${head}<form id="request"><b>${t("1. AI가 제시한 연결 코드 입력", "1. Enter the code the agent presents")}</b>
- <label>${t("연결 코드", "Connection code")}<input type="text" name="code" required autocomplete="off" spellcheck="false"></label>
+ <label>${t("연결 코드", "Connection code")}<input type="text" name="code" required autocomplete="off" spellcheck="false"><small>${t("고객의 AI가 알려 주는 코드입니다. 직접 정하는 번호가 아닙니다.", "The member's agent gives you this code. You do not make it up.")}</small></label>
  <label>${t("위임 업무", "Task")}<select name="action">${options(["filing", "booking", "queue"])}</select></label>
- <button class="primary">${t("확인 문구 만들기", "Create challenge")}</button></form></section>`;
+ <button class="${rows.some((d) => facts(d).open) ? "" : "primary"}">${t("확인 문구 만들기", "Create challenge")}</button></form></section>`;
   return `<section class="box stack">${head}<form id="send"><b>${t("2. AI에게 확인 문구를 전달하고 서명 받기", "2. Give the challenge to the agent and get its proof")}</b>
  <p>${text(draft.action)}</p><code class="challenge">${esc(challenge(draft))}</code>
  ${btn("challenge", t("확인 문구 복사", "Copy challenge"))}
  <label>${t("AI가 준 서명", "Proof from the agent")}<input type="text" name="proof" required pattern="\\s*[A-Za-z0-9_\\-]{86}\\s*" title="${t("86자", "86 characters")}" autocomplete="off" spellcheck="false"></label>
- <small>${t("보내면 본인에게 승인 요청이 갑니다. 30분 안에 승인해야 합니다.", "The member is asked to approve. The request expires in 30 minutes.")}</small>
- <button class="primary">${t("위임 요청 보내기", "Send request")}</button>${btn("discard", t("처음부터 다시", "Start over"))}</form></section>`;
+ <small>${t("보내면 고객에게 승인 요청이 갑니다. 고객은 30분 안에 답해야 합니다.", "The member is asked to approve. The request expires in 30 minutes.")}</small>
+ <button class="primary">${t("고객에게 승인 요청 보내기", "Send request")}</button>${btn("discard", t("처음부터 다시", "Start over"))}</form></section>`;
 }
 const review = (d) =>
   `<article class="box card stack"><div class="row"><h2>${esc(d.name)}</h2><span class="tag">${text(d.state)}</span></div><p>${text(d.kind)} · ${esc(d.email)}</p><code>${esc(d.id)}</code><div class="controls">${d.state === "active" ? btn("suspended:" + d.id, t("정지", "Suspend"), "negative") : btn("active:" + d.id, t("검증 후 승인", "Approve after verification"), "primary") + (d.state === "denied" ? "" : btn("denied:" + d.id, t("거절", "Decline")))}</div></article>`;
+
+// One line at the top of every tab: what to do now, or that there is nothing.
+function todo() {
+  if (!loaded || broken) return "";
+  const count = waiting();
+  let line,
+    more = "",
+    act = true;
+  if (section === "admin") {
+    act = count > 0;
+    line = act
+      ? t(
+          `심사할 기관이 ${count}곳 있습니다. 담당자를 따로 확인한 뒤 승인하거나 거절하세요.`,
+          `Institutions waiting for review: ${count}. Verify the contact separately, then approve or decline.`,
+        )
+      : t(
+          "심사할 기관이 없습니다. 신청이 들어오면 이 화면에 저절로 나타납니다.",
+          "No institution is waiting for review. Applications appear here on their own.",
+        );
+  } else if (section === "personal") {
+    if (count)
+      line = t(
+        `내가 답할 요청이 ${count}건 있습니다. ‘받은 요청’에서 내용을 확인하세요.`,
+        `Requests that need your answer: ${count}. See “Received requests”.`,
+      );
+    else if (!agents.some((a) => a.state === "active")) {
+      line = t(
+        "내 AI를 등록하세요. 아래 ‘AI 등록하기’의 순서를 따르면 됩니다.",
+        "Register your agent. Follow the steps under “Register an agent”.",
+      );
+      if (!admin)
+        more = t(
+          "기관 담당자라면 위의 ‘기관’을 누르세요.",
+          "If you work for an institution, choose “Institution” above.",
+        );
+    } else {
+      act = false;
+      line = t(
+        "기관이 요청하면 이 화면에 저절로 나타납니다.",
+        "New requests appear here on their own.",
+      );
+    }
+  } else if (!institution)
+    line = t(
+      "기관 이름을 적고 등록을 신청하세요. 운영자가 승인하면 쓸 수 있습니다.",
+      "Enter your institution's name and apply. You can start once the operator approves it.",
+    );
+  else if (institution.state === "denied")
+    line = t(
+      "내용을 고쳐 다시 신청하세요.",
+      "Correct the application and send it again.",
+    );
+  else if (institution.state !== "active") {
+    act = institution.state !== "pending";
+    line =
+      institution.state === "pending"
+        ? t(
+            "운영자가 신청을 심사하고 있습니다. 끝나면 이 화면이 저절로 바뀝니다.",
+            "The operator is reviewing your application. This page changes when it is done.",
+          )
+        : t(
+            "기관 승인이 정지되었습니다. 운영자에게 문의하세요.",
+            "This institution is suspended. Contact the operator.",
+          );
+  } else if (count)
+    line = t(
+      `고객이 승인한 요청이 ${count}건 있습니다. ‘보낸 요청’에서 확인 버튼을 누르세요.`,
+      `Approved and ready to check: ${count}. See “Sent requests”.`,
+    );
+  else if (draft)
+    line = t(
+      "확인 문구를 고객의 AI에게 전달하고, AI가 준 서명을 붙여넣으세요.",
+      "Give the challenge to the member's agent and paste the proof it returns.",
+    );
+  else if (rows.some((d) => ["requested", "approved"].includes(status(d)))) {
+    act = false;
+    line = t(
+      "고객의 답을 기다리는 중입니다. 답이 오면 이 화면이 저절로 바뀝니다.",
+      "Waiting for the member's answer. This page changes when it arrives.",
+    );
+  } else {
+    act = false;
+    line = t(
+      "고객의 AI가 찾아오면 아래에 연결 코드를 넣으세요.",
+      "When a member's agent contacts you, enter its connection code below.",
+    );
+  }
+  return `<section class="todo ${act ? "act" : ""}"><b>${act ? t("지금 할 일", "Next step") : t("할 일 없음", "Nothing to do")}</b><p>${line}${more ? `<br>${more}` : ""}</p></section>`;
+}
 
 function render() {
   clearTimeout(timer);
@@ -396,18 +649,32 @@ function render() {
     `<button type="button" data-cmd="tab:${k}" class="${section === k ? "on" : ""}" ${section === k ? 'aria-current="page"' : ""}>${label}</button>`;
   const personal = section === "personal",
     manage = section === "admin";
-  const cards = manage
-    ? [...rows]
-        .sort((a, b) => (b.state === "pending") - (a.state === "pending"))
-        .map(review)
-        .join("")
-    : rows.map(grant).join("");
-  paint(`<div class="stack"><div class="row"><div><h1>${t("위임 관리", "Delegations")}</h1><small>${esc(user.email)}</small></div>${broken ? btn("reconnect", t("다시 연결", "Reconnect")) : ""}</div>
+  // Until every source has answered, a card could describe the wrong state.
+  const cards = !loaded
+    ? ""
+    : manage
+      ? [...rows]
+          .sort((a, b) => (b.state === "pending") - (a.state === "pending"))
+          .map(review)
+          .join("")
+      : rows.map(grant).join("");
+  // Bring what needs an answer to the front, but never move a form in use.
+  // It stays there afterwards, so a card does not jump away when pressed.
+  const typing =
+    !personal &&
+    (draft || main.querySelector("#request input[name=code]")?.value);
+  if (waiting() && !typing && !manage) front = true;
+  const title = personal
+    ? t("내 AI 관리", "My agents and requests")
+    : manage
+      ? t("기관 심사", "Institution review")
+      : t("기관 창구", "Institution desk");
+  paint(`<div class="stack"><div class="row"><div><h1>${title}</h1><small>${esc(user.email)}</small></div>${broken ? btn("reconnect", t("다시 연결", "Reconnect")) : ""}</div>
  ${stale && !broken ? `<p class="hint">${t("연결이 끊겼습니다. 마지막으로 확인한 상태이며 다시 연결되면 갱신됩니다.", "Connection lost. You are seeing the last known state. It updates when the connection returns.")}</p>` : ""}
  <nav>${tab("personal", t("개인", "Personal"))}${admin ? tab("admin", t("기관 심사", "Applications")) : tab("desk", t("기관", "Institution"))}</nav>
- <div class="grid"><div class="stack">${personal ? myAgents() : manage ? `<div class="box stack"><h2>${t("기관 확인", "Institution review")}</h2><p>${t("담당자의 재직과 권한을 별도 채널로 확인한 후 승인하세요. 기관 정지는 미사용 위임의 확인도 중지합니다.", "Verify employment and authority independently before approval. Suspension blocks further checks.")}</p></div>` : desk()}
- ${manage ? "" : `<div class="hint">${t("승인과 동의를 함께 하면 기관은 5분 안에 한 번 확인할 수 있습니다. 새 소식은 자동으로 표시됩니다.", "Approve and share together, and the institution has five minutes for one check. Updates appear on their own.")}</div>`}</div>
- <div class="stack ${waiting() ? "first" : ""}"><h2>${manage ? t("기관 목록", "Applications") : personal ? t("받은 요청", "Received requests") : t("보낸 요청", "Sent requests")}</h2>
+ ${todo()}
+ <div class="grid"><div class="stack">${personal ? myAgents() : manage ? `<div class="box stack"><h2>${t("기관 확인", "Institution review")}</h2><p>${t("담당자의 재직과 권한을 별도 채널로 확인한 후 승인하세요. 기관 정지는 미사용 위임의 확인도 중지합니다.", "Verify employment and authority independently before approval. Suspension blocks further checks.")}</p></div>` : desk()}</div>
+ <div class="stack ${front ? "first" : ""}"><h2>${manage ? t("기관 목록", "Applications") : personal ? t("받은 요청", "Received requests") : t("보낸 요청", "Sent requests")}</h2>
  ${cards || `<div class="box"><p>${loaded ? t("표시할 기록이 없습니다.", "No records yet.") : t("불러오는 중…", "Loading…")}</p></div>`}
  <small>${t("최근 100건까지 표시합니다.", "Showing up to 100 recent records.")}</small></div></div></div>`);
   if (!manage) {
@@ -429,7 +696,7 @@ function watch() {
   rows = [];
   agents = [];
   institution = null;
-  loaded = broken = stale = false;
+  loaded = broken = stale = front = false;
   const mark = round,
     uid = user.uid,
     seen = new Set();
@@ -499,17 +766,22 @@ function watch() {
     );
   render();
 }
-async function enter() {
+async function enter(fresh) {
   if (!user?.emailVerified) return render();
   const person = user;
-  let owner = false;
+  let owner = false,
+    staff = false;
   try {
     owner = (await getDocFromServer(ref("control", "owner"))).exists();
   } catch (e) {
     if (e.code !== "permission-denied") throw e;
   }
+  // Institution staff start at their desk after signing in.
+  if (fresh && !owner)
+    staff = (await getDocFromServer(ref("institutions", person.uid))).exists();
   if (person !== user) return;
   admin = owner;
+  if (staff) section = "desk";
   watch();
 }
 // Transactions fail when offline. An approval is never sent later by surprise.
@@ -585,7 +857,7 @@ async function run(work) {
 async function copy(value) {
   try {
     await navigator.clipboard.writeText(value);
-    notice(t("복사했습니다.", "Copied."));
+    done(t("복사했습니다.", "Copied."));
   } catch {
     // Browsers built into other apps often block the clipboard.
     notice(
@@ -772,7 +1044,7 @@ const forms = {
     // The page may have been redrawn while saving. Clear the current form.
     $("#agent")?.reset();
     $("#add")?.removeAttribute("open");
-    notice(
+    done(
       t(
         "등록했습니다. 연결 코드를 복사해 내 AI에게 알려 주세요.",
         "Registered. Copy the connection code and give it to your agent.",
@@ -820,9 +1092,9 @@ const forms = {
     });
     draft = null;
     render();
-    notice(
+    done(
       t(
-        "보냈습니다. 본인이 승인하면 이 화면에 표시됩니다.",
+        "보냈습니다. 고객이 답하면 이 화면에 표시됩니다.",
         "Sent. This page updates when the member decides.",
       ),
     );
@@ -840,6 +1112,7 @@ main.addEventListener("submit", (e) => {
 });
 $("#lang").onclick = () => {
   en = !en;
+  notice(""); // it was written in the other language
   history.replaceState(null, "", en ? "?lang=en" : "?lang=ko");
   render();
 };
@@ -878,7 +1151,7 @@ async function start() {
     notice("");
     main.innerHTML = "";
     try {
-      await enter();
+      await enter(true);
     } catch (e) {
       broken = true;
       render();
