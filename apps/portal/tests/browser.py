@@ -223,6 +223,10 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         click(owner, "로그아웃")
         sees(owner, "내 AI인지")
         assert "Desk helper" not in owner.content()
+        owner.locator("footer summary").click()
+        # Readable as text, because a mail link does nothing without a mail app.
+        expect(owner.locator("footer").get_by_text("help@example.invalid", exact=True)).to_be_visible()
+        ok("the contact address is readable on the page")
         assert not errors, errors
         ok("signing out clears the page, no script or policy errors")
     except Exception:
