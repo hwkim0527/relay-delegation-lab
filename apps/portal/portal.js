@@ -83,6 +83,8 @@ const clock = (time) => {
     timeZone: "Asia/Seoul",
     hour: "numeric",
     minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
   });
   return t(`${at}까지 (한국 시간)`, `${at} KST`);
 };
@@ -229,6 +231,31 @@ const deadline = (d) =>
       ? d.updated.toMillis() + 5 * MINUTE
       : Infinity;
 const status = (d) => (deadline(d) <= Date.now() ? "expired" : d.state);
+function deadlineLabel(d) {
+  if (d.state === "approved") return t("동의 마감", "Consent deadline");
+  if (d.state === "shared") return t("기관 확인 마감", "Check deadline");
+  return t("응답 마감", "Response deadline");
+}
+// Only update the clocks while someone is reading or typing. Do not rebuild
+// forms, fetch new documents or reset a decision when a second ticks by.
+function tick() {
+  clearTimeout(timer);
+  if (!user || document.hidden) return;
+  const clocks = main.querySelectorAll("time[data-end]");
+  for (const node of clocks) {
+    const seconds = Math.ceil((Number(node.dataset.end) - Date.now()) / 1000);
+    if (seconds <= 0) {
+      timer = setTimeout(render, 0);
+      return;
+    }
+    const mm = Math.floor(seconds / 60);
+    const ss = String(seconds % 60).padStart(2, "0");
+    node.textContent = t(`남은 시간 ${mm}분 ${ss}초`, `${mm}:${ss} left`);
+  }
+  if (clocks.length) timer = setTimeout(tick, 500);
+}
+document.addEventListener("visibilitychange", tick);
+window.addEventListener("pageshow", tick);
 const mine = (d) => d.owner === user.uid;
 const registered = (d) => agents.find((a) => a.id === d.agentId);
 // The owner trusts their own registration. The institution uses the copy the
@@ -468,11 +495,11 @@ function grant(d) {
 
   const limit = deadline(d);
   const name = own ? bot?.name : d.agentName;
-  return `<article class="box card stack"><div class="row"><h2>${text(d.action)}</h2><span class="tag ${turn.act ? "act" : ""}">${turn.tag}</span></div>
+  return `<article class="box card stack" tabindex="-1" ${turn.act ? 'data-next="true"' : ""}><div class="row"><h2>${text(d.action)}</h2><span class="tag ${turn.act ? "act" : ""}">${turn.tag}</span></div>
  <p class="step">${turn.line}</p>
  <div><b>${own ? esc(d.orgName) : t("회원 번호", "Member") + " · " + esc(d.owner)}</b><p>AI · ${name ? esc(name) : t("고객이 동의하기 전에는 표시하지 않습니다", "hidden until consent")}</p></div>
  ${proof}
- ${Number.isFinite(limit) && open && !stopped ? `<b>${t("기한", "Deadline")} · ${clock(limit)}</b>` : ""}
+ ${Number.isFinite(limit) && open && !stopped ? `<div class="due"><b>${deadlineLabel(d)} · ${clock(limit)}</b><time datetime="${new Date(limit).toISOString()}" data-end="${limit}"></time></div>` : ""}
  ${consent}
  ${commands.length ? `<div class="controls">${commands.join("")}</div>` : ""}${receiptText(d)}
  <small>${t("요청 번호", "Request ID")} <code>${esc(d.id)}</code> · ${fmt(d.created.toMillis())}</small></article>`;
@@ -636,7 +663,7 @@ function todo() {
       "When a member's agent contacts you, enter its connection code below.",
     );
   }
-  return `<section class="todo ${act ? "act" : ""}"><b>${act ? t("지금 할 일", "Next step") : t("할 일 없음", "Nothing to do")}</b><p>${line}${more ? `<br>${more}` : ""}</p></section>`;
+  return `<section class="todo ${act ? "act" : ""}"><b>${act ? t("지금 할 일", "Next step") : t("할 일 없음", "Nothing to do")}</b><p>${line}${more ? `<br>${more}` : ""}</p>${count && section !== "admin" ? btn("jump", t("해당 요청 보기", "Go to request")) : ""}</section>`;
 }
 
 function render() {
@@ -677,11 +704,7 @@ function render() {
  <div class="stack ${front ? "first" : ""}"><h2>${manage ? t("기관 목록", "Applications") : personal ? t("받은 요청", "Received requests") : t("보낸 요청", "Sent requests")}</h2>
  ${cards || `<div class="box"><p>${loaded ? t("표시할 기록이 없습니다.", "No records yet.") : t("불러오는 중…", "Loading…")}</p></div>`}
  <small>${t("최근 100건까지 표시합니다.", "Showing up to 100 recent records.")}</small></div></div></div>`);
-  if (!manage) {
-    const next = Math.min(...rows.map(deadline).filter((n) => n > Date.now()));
-    if (Number.isFinite(next))
-      timer = setTimeout(render, Math.max(100, next - Date.now() + 100));
-  }
+  tick();
 }
 
 /* Data */
@@ -739,7 +762,7 @@ function watch() {
             seen.size === Object.keys(sources).length &&
             Object.values(cached).some(Boolean);
           // Show only what the server confirmed.
-          if (!snap.metadata.fromCache) {
+          if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
             seen.add(name);
             if (name === "rows") rows = list(snap);
             else if (name === "agents")
@@ -799,6 +822,41 @@ const put = (path, id, data) =>
     tx.set(ref(path, id), data);
   });
 
+// Stopping the agent is the authoritative operation and must succeed even if
+// a concurrent check wins a race. Close outstanding cards separately so the
+// institution can see a revocation without access to private agent records.
+async function stopAgent(id) {
+  const pending = rows.filter(
+    (d) => mine(d) && d.agentId === id && facts(d).open,
+  );
+  await runTransaction(db, async (tx) => {
+    tx.update(ref("agents", id), {
+      state: "stopped",
+      updated: serverTimestamp(),
+    });
+  });
+  if (!pending.length) return;
+  try {
+    await runTransaction(db, async (tx) => {
+      const current = await Promise.all(
+        pending.map((d) => tx.get(ref("grants", d.id))),
+      );
+      for (const snap of current) {
+        const d = snap.data();
+        if (d && d.agentId === id && mine(d) && facts(d).open)
+          tx.update(snap.ref, { state: "revoked", updated: serverTimestamp() });
+      }
+    });
+  } catch {
+    notice(
+      t(
+        "AI는 정지됐습니다. 일부 기관 화면에는 기한이 지날 때까지 이전 상태가 보일 수 있습니다. 필요하면 남은 요청을 직접 취소하세요.",
+        "The agent is stopped. Some desks may see the previous status until expiry. You can revoke any remaining requests.",
+      ),
+    );
+  }
+}
+
 /* Actions */
 
 const problems = {
@@ -824,7 +882,21 @@ problems["auth/operation-not-allowed"] =
 problems["auth/network-request-failed"] = problems.unavailable;
 function report(e) {
   const code = e.code || "";
-  if (Object.hasOwn(problems, code)) notice(t(...problems[code]));
+  if (e.message === "receipt")
+    notice(
+      t(
+        "영수증과 요청 기록이 일치하지 않습니다. 업무를 진행하지 말고 기관에 문의하세요.",
+        "Receipt details do not match the request. Stop and contact the institution.",
+      ),
+    );
+  else if (e.message === "moved")
+    notice(
+      t(
+        "다른 화면에서 이미 처리된 요청입니다. 최신 상태를 확인하세요.",
+        "This request has already changed. Check its latest status.",
+      ),
+    );
+  else if (Object.hasOwn(problems, code)) notice(t(...problems[code]));
   else if (code.startsWith("auth/"))
     notice(
       t(
@@ -883,6 +955,12 @@ async function act(cmd, id) {
   const d = rows.find((e) => e.id === id);
   const bot = agents.find((a) => a.id === id);
   switch (cmd) {
+    case "jump": {
+      const card = main.querySelector("article[data-next]");
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: "center" });
+      return;
+    }
     case "reload":
       return location.reload();
     case "flip":
@@ -945,12 +1023,7 @@ async function act(cmd, id) {
         )
       )
         return;
-      return runTransaction(db, async (tx) => {
-        tx.update(ref("agents", id), {
-          state: "stopped",
-          updated: serverTimestamp(),
-        });
-      });
+      return stopAgent(id);
     case "approve": {
       const agreed = main.querySelector(`[name="consent-${id}"]`).checked;
       return agreed
@@ -981,6 +1054,8 @@ async function act(cmd, id) {
         });
       });
     case "receipt": {
+      receipts.delete(id);
+      render();
       const data = (await getDocFromServer(ref("receipts", id))).data();
       const same = [
         "owner",
@@ -992,7 +1067,7 @@ async function act(cmd, id) {
         "action",
         "proof",
       ].every((k) => data?.[k] === d[k]);
-      if (!same || data.grant !== id || !data.at.isEqual(d.updated))
+      if (!same || data.grant !== id || !data.at?.isEqual?.(d.updated))
         throw Error("receipt");
       receipts.set(id, {
         data,
