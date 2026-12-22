@@ -193,6 +193,65 @@ test("12 · unmatched institution receipt freezes issuance", () => {
   delete s.used[request.op];
   assert.equal(run(s, "requests", { kind: "bank" }, now).status, "mismatch");
 });
+test("12b · either ledger missing, duplicate or altered freezes once", () => {
+  const corruptions: Array<(s: State) => void> = [
+    (s) => s.receipts.pop(),
+    (s) => s.receipts.push({ ...s.receipts[0] }),
+    (s) => {
+      s.receipts[1] = { ...s.receipts[0] };
+    },
+    (s) => {
+      s.receipts[0].at++;
+    },
+    (s) => {
+      s.used["operation-1"].receipt.id = "different";
+    },
+  ];
+  for (const corrupt of corruptions) {
+    const { s, m, request } = issue("show", 5);
+    assert.equal(verify(s, request, now).status, "verified");
+    assert.equal(verify(s, proof(m, "operation-2"), now).status, "verified");
+    corrupt(s);
+    assert.equal(run(s, "requests", { kind: "bank" }, now).status, "mismatch");
+    assert.equal(m.status, "revoked");
+    assert.equal(verify(s, request, now).status, "blocked");
+    assert.equal(s.log.filter((e) => e.type === "mismatch").length, 1);
+  }
+});
+test("12c · reordering valid receipts preserves replay", () => {
+  const { s, m, request } = issue("show", 5);
+  verify(s, request, now);
+  verify(s, proof(m, "operation-2"), now);
+  s.receipts.reverse();
+  assert.equal(verify(s, request, now).status, "replayed");
+  assert.equal(s.frozen, false);
+  assert.equal(m.left, 3);
+});
+test("Consent stops at five minutes or the original QR expiry, whichever comes first", () => {
+  for (const kind of ["show", "qr"] as const) {
+    const { s, m, request } = issue(kind, 1, false);
+    const start = now + 1000;
+    const end = kind === "qr" ? now + 120000 : start + 300000;
+    assert.equal(
+      run(s, "verifications", { ...request, code: m.code }, start).status,
+      "waiting",
+    );
+    assert.equal(m.waitUntil, end);
+    assert.equal(verify(s, request, end - 1).status, "waiting");
+    assert.equal(m.waitUntil, end);
+    assert.equal(
+      run(
+        s,
+        "requests/" + m.id + "/decision",
+        { allow: true, consent: true },
+        end,
+      ).status,
+      "blocked",
+    );
+    assert.equal(m.status, "expired");
+    assert.equal(s.receipts.length, 0);
+  }
+});
 test("Repeated declines pause only this agent", () => {
   const s: State = fresh();
   for (let i = 0; i < 3; i++) {

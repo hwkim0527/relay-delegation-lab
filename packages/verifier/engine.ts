@@ -126,6 +126,24 @@ function revoke(s: State, now: number, filter: (m: Mandate) => boolean) {
       record(s, now, "revoked", m);
     }
 }
+function receiptsMatch(s: State) {
+  // The two ledgers must be a bijection, even if they arrive out of order.
+  const unmatched = new Set(Object.keys(s.used));
+  if (unmatched.size !== s.receipts.length) return false;
+  for (const r of s.receipts) {
+    if (!unmatched.delete(r.id)) return false;
+    const saved = s.used[r.id];
+    if (
+      saved?.request?.op !== r.id ||
+      saved.receipt?.id !== r.id ||
+      saved.receipt.action !== r.action ||
+      saved.receipt.at !== r.at ||
+      saved.receipt.status !== r.status
+    )
+      return false;
+  }
+  return unmatched.size === 0;
+}
 export function refresh(s: State, now: number) {
   for (const m of s.grants)
     if (live(m) && (m.until <= now || (m.waitUntil ?? Infinity) <= now)) {
@@ -133,12 +151,7 @@ export function refresh(s: State, now: number) {
       record(s, now, "expired", m);
     }
   // Independent mock institution ledger. A mismatch stops new issuance.
-  if (
-    !s.frozen &&
-    s.receipts.some(
-      (r) => JSON.stringify(s.used[r.id]?.receipt) !== JSON.stringify(r),
-    )
-  ) {
+  if (!s.frozen && !receiptsMatch(s)) {
     s.frozen = true;
     revoke(s, now, () => true);
     record(s, now, "mismatch");
@@ -170,7 +183,7 @@ const validOp = (op: string) =>
 export function verify(s: State, c: Check, now: number) {
   refresh(s, now);
   const m = s.grants.find((g) => g.id === c.id);
-  if (!m || !validOp(c.op)) return refused;
+  if (s.frozen || !m || !validOp(c.op)) return refused;
   const expected = proof(m, c.op);
   if (
     (Object.keys(expected) as (keyof Check)[]).some((k) => expected[k] !== c[k])
@@ -182,7 +195,6 @@ export function verify(s: State, c: Check, now: number) {
       ? { status: "replayed", receipt: prior.receipt }
       : refused;
   if (
-    s.frozen ||
     s.suspended ||
     s.setup !== 3 ||
     m.version !== 1 ||
