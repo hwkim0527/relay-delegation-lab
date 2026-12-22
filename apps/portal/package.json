@@ -1,0 +1,21 @@
+{
+  "name": "yesmyagent-portal",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "firebase emulators:exec --only firestore --project demo-yma-rules \"node --test tests/rules.mjs\"",
+    "test:browser": "node build.mjs --emulate && firebase emulators:exec --only auth,firestore --project demo-yesmyagent \"python tests/browser.py\"",
+    "publish:portal": "node scripts/publish.mjs",
+    "operator": "node scripts/operator.mjs"
+  },
+  "dependencies": {
+    "firebase": "13.5.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase-tools": "13.35.1",
+    "@firebase/rules-unit-testing": "6.0.0"
+  }
+}

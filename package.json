@@ -13,7 +13,7 @@
     "build:demo": "node scripts/build-demo.mjs",
     "test": "node --test tests/*.test.ts",
     "check": "tsc --noEmit",
-    "format": "prettier --check apps/server apps/demo scripts/build-demo.mjs apps/web/*.js apps/web/*.css apps/web/*.html packages tests/*.ts"
+    "format": "prettier --check apps/server apps/demo scripts/build-demo.mjs apps/web/*.js apps/web/*.css apps/web/*.html packages tests/*.ts apps/portal"
   },
   "dependencies": {
     "jsqr": "1.4.0",

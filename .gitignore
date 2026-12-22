@@ -8,3 +8,6 @@ __pycache__/
 /*_prompt*.txt
 output/
 *.bat
+/apps/portal/web.config.json
+/apps/portal/site/
+/apps/portal/local/

@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function uid() { return request.auth.uid; }
+    function admin() {
+      return verified() && exists(/databases/$(database)/documents/control/owner)
+        && uid() == get(/databases/$(database)/documents/control/owner).data.uid;
+    }
+    function org(id) { return get(/databases/$(database)/documents/institutions/$(id)).data; }
+    function agent(id) { return get(/databases/$(database)/documents/agents/$(id)).data; }
+    function enabled(id) { return org(id).state == 'active'; }
+    function changed(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function newId(id) { return id.matches('^[a-zA-Z0-9]{20}$'); }
+
+    // Written only by scripts/operator.mjs with project owner credentials.
+    match /control/owner {
+      allow get: if verified() && uid() == resource.data.uid;
+    }
+
+    function application(d) {
+      return d.keys().hasOnly(['name','email','kind','state','created'])
+        && d.email == request.auth.token.email
+        && d.state == 'pending'
+        && d.kind in ['company','bank','other']
+        && d.created == request.time
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 50;
+    }
+    match /institutions/{id} {
+      allow get: if verified() && (uid() == id || admin());
+      allow list: if admin() && request.query.limit <= 100;
+      allow create: if verified() && uid() == id && !admin()
+        && application(request.resource.data);
+      // A declined applicant can correct the application and return to review.
+      allow update: if (verified() && uid() == id && resource.data.state == 'denied'
+          && application(request.resource.data))
+        || (admin() && uid() != id && changed(['state','reviewed'])
+          && request.resource.data.reviewed == request.time
+          && request.resource.data.state in ['active','denied','suspended']);
+    }
+
+    // A public key the owner registers for one agent. Only the owner can read it
+    // here. An institution receives a copy after the owner agrees to share.
+    match /agents/{id} {
+      allow get: if verified() && resource.data.owner == uid();
+      allow list: if verified() && resource.data.owner == uid() && request.query.limit <= 50;
+      allow create: if verified() && newId(id)
+        && request.resource.data.keys().hasOnly(['owner','name','key','state','created'])
+        && request.resource.data.owner == uid()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 32
+        && request.resource.data.key is string
+        && request.resource.data.key.matches('^B[A-Za-z0-9_-]{86}$')
+        && request.resource.data.state == 'active'
+        && request.resource.data.created == request.time;
+      // Stopping is final. A new key needs a new registration.
+      allow update: if verified() && resource.data.owner == uid()
+        && changed(['state','updated'])
+        && resource.data.state == 'active' && request.resource.data.state == 'stopped'
+        && request.resource.data.updated == request.time;
+    }
+
+    function party(d) { return verified() && (d.owner == uid() || d.orgId == uid()); }
+    function validRequest(d) {
+      return verified() && d.orgId == uid() && enabled(uid())
+        && org(uid()).email == request.auth.token.email
+        && d.orgName == org(uid()).name
+        && d.keys().hasOnly(['orgId','orgName','owner','agentId','action','proof','state','created'])
+        && d.owner is string && d.owner.matches('^[A-Za-z0-9_-]{20,80}$') && d.owner != uid()
+        && d.agentId is string && newId(d.agentId)
+        && agent(d.agentId).owner == d.owner && agent(d.agentId).state == 'active'
+        && d.proof is string && d.proof.matches('^[A-Za-z0-9_-]{86}$')
+        && d.action in ['filing','booking','queue']
+        && d.created == request.time && d.state == 'requested';
+    }
+    function working(d) { return enabled(d.orgId) && agent(d.agentId).state == 'active'; }
+    function ownerStep(before, after) {
+      return (before.state in ['requested','approved','shared'] && after.state == 'revoked'
+          && changed(['state','updated']))
+        || (before.state == 'requested' && after.state == 'approved'
+          && request.time < before.created + duration.value(30,'m')
+          && changed(['state','updated']) && working(before))
+        || (after.state == 'shared'
+          && ((before.state == 'requested' && request.time < before.created + duration.value(30,'m'))
+            || (before.state == 'approved' && request.time < before.updated + duration.value(5,'m')))
+          && changed(['state','updated','agentName','agentKey'])
+          && after.agentName == agent(before.agentId).name
+          && after.agentKey == agent(before.agentId).key
+          && working(before));
+    }
+    function institutionStep(id, before, after) {
+      return before.state == 'shared' && after.state == 'used'
+        && request.time < before.updated + duration.value(5,'m')
+        && changed(['state','updated']) && working(before)
+        && org(uid()).email == request.auth.token.email
+        && getAfter(/databases/$(database)/documents/receipts/$(id)).data == receipt(id, before);
+    }
+    // Rules cannot check a signature. Each party's page checks `proof` against
+    // `agentKey`, and the receipt keeps both so either side can check again.
+    function receipt(id, d) {
+      return {'grant':id,'orgId':d.orgId,'orgName':d.orgName,'owner':d.owner,
+        'agentId':d.agentId,'agentName':d.agentName,'agentKey':d.agentKey,
+        'action':d.action,'proof':d.proof,'at':request.time};
+    }
+    match /grants/{id} {
+      allow create: if newId(id) && validRequest(request.resource.data);
+      allow get: if party(resource.data);
+      allow list: if request.query.limit <= 100 && party(resource.data);
+      allow update: if verified() && request.resource.data.updated == request.time
+        && ((uid() == resource.data.owner && ownerStep(resource.data, request.resource.data))
+          || (uid() == resource.data.orgId && institutionStep(id, resource.data, request.resource.data)));
+    }
+    match /receipts/{id} {
+      allow get: if party(resource.data);
+      allow create: if verified() && request.resource.data.orgId == uid()
+        && get(/databases/$(database)/documents/grants/$(id)).data.state == 'shared'
+        && getAfter(/databases/$(database)/documents/grants/$(id)).data.state == 'used'
+        && request.resource.data == receipt(id,get(/databases/$(database)/documents/grants/$(id)).data);
+    }
+  }
+}

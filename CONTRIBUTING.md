@@ -30,6 +30,8 @@ The walkthrough updates screenshots under `docs/images/`. Include only intention
 
 For the static demo, serve only the generated `dist/` directory on localhost. Set `RELAY_URL` to its English start URL before running `python tests/browser.py`. This writes screenshots to `tmp/demo-images/` and leaves the README images alone. Verify that a new tab starts with an empty activity log and that reload clears a completed request.
 
+For a change to the cloud portal, its database rules or the agent key tool, also run the checks in [apps/portal](apps/portal/README.md). They use local emulators and need no Firebase account.
+
 ## Open a pull request
 
 Keep code identifiers and developer documentation in English. Add both English and Korean text for new controls. Preserve the user's ability to approve a task separately from disclosure. Test rejection and revocation as well as success.

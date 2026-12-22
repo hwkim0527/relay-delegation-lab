@@ -88,9 +88,15 @@ sequenceDiagram
 
 The [TypeScript engine](packages/verifier/engine.ts) checks a fixed template, the simulated actor, consent, expiry, and remaining uses. The [HTTP adapter](apps/server/main.ts) groups each state update in a SQLite transaction. The [race test](tests/http.test.ts) submits 100 concurrent checks for one use and expects exactly one success.
 
-All roles share one browser session. Agent identifiers are fixtures. There is no real identity proof, passkey enrollment, bank connection, or legal delegation. A phone or QR pass links an inquiry to a confirmation without identifying the AI. Read the [trust boundaries](docs/risk-review.md) and [protocol notes](spec/README.md) before adapting the code.
+In the simulation, all roles share one browser session. Agent identifiers are fixtures. There is no real identity proof, passkey enrollment, bank connection, or legal delegation. A phone or QR pass links an inquiry to a confirmation without identifying the AI. Read the [trust boundaries](docs/risk-review.md) and [protocol notes](spec/README.md) before adapting the code.
 
 **Reset demo** in Settings clears the simulated records. The [web demo](apps/demo/session.js) uses the same rules in a separate in-memory session per tab. It makes no API calls. The optional local server uses SQLite, clears its database on shutdown, and expires idle sessions after 24 hours. Keep that server on loopback. The browser can remember language and text size preferences.
+
+## From simulation to real accounts
+
+The [cloud portal](apps/portal/README.md) is a separate pilot with real sign-in. A member registers an agent's public key, the agent signs one institution request, and the member approves it. The institution can check it once, and both sides keep a receipt with the signature. Its source, database rules and tests are here so you can run it on your computer or in your own free Firebase project.
+
+It proves that an agent holds a registered key and that its owner agreed. It does not prove legal identity or which model is running. See [agent proof](spec/agent-proof.md).
 
 ## Help improve YesMyAgent
 
