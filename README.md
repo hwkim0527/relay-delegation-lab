@@ -1,24 +1,26 @@
 # Relay · AI Delegation Lab
 
-**[Try the live demo →](https://hwkim0527.github.io/relay-delegation-lab/)** · [한국어로 체험하기](https://hwkim0527.github.io/relay-delegation-lab/?lang=ko) · No install, sign-in, or API key
+**Let an AI agent check a showtime once without giving it permission to cancel the booking.**
+
+Relay is a TypeScript playground for AI delegation. Approve the task, decide separately whether to share the verification result, and inspect the receipt.
+
+**[Try the live demo →](https://hwkim0527.github.io/relay-delegation-lab/?lang=en)** · [한국어로 체험하기](https://hwkim0527.github.io/relay-delegation-lab/?lang=ko) · No install, sign-in, or API key
 
 [![Checks](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/hwkim0527/relay-delegation-lab/actions/workflows/checks.yml)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [한국어](README.ko.md) · [Examples](examples/README.md) · [Protocol](spec/README.md) · [Contribute](CONTRIBUTING.md)
 
-**“What time does my show start?”** An agent needs permission to read one booking. Should it also be able to cancel it? What if the theater loses the response and asks again?
+[![Recorded in the live demo. Approving a showtime check leaves one use available. After separate consent, the theater returns 7:30 PM and a receipt with zero uses left.](docs/images/relay-demo.gif)](https://hwkim0527.github.io/relay-delegation-lab/?lang=en)
 
-Relay lets you separate two decisions. What can an AI agent do on your behalf? What may the institution share in response?
+*15-second walkthrough recorded in the [web demo](https://hwkim0527.github.io/relay-delegation-lab/?lang=en) · [Still image](docs/images/workspace.png) · [See the cancellation rule in code](examples/showtime.ts)*
 
 ## Try your first delegation
 
-1. [Open Relay](https://hwkim0527.github.io/relay-delegation-lab/) and choose **Review request** for booking R-204.
+1. [Open Relay](https://hwkim0527.github.io/relay-delegation-lab/?lang=en) and choose **Review request** for booking R-204.
 2. Leave sharing unchecked and choose **Approve**. The agent has permission, but the theater still withholds the showtime.
 3. Choose **Review sharing**, check the box, then **Confirm sharing**. You'll see **7:30 PM**. Open **Activity** to find the receipt.
 
 The demo runs in your tab with fictional accounts. Use test data only. Reload to clear the session. You can also try a company filing, a phone inquiry, and a QR check-in.
-
-[![Open the interactive demo with a theater booking, a business filing, a phone inquiry and a front desk QR check](docs/images/workspace.png)](https://hwkim0527.github.io/relay-delegation-lab/)
 
 ## Try it in a terminal
 
