@@ -113,3 +113,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and [SECURITY.md](SECUR
 YesMyAgent is licensed under the [Apache License 2.0](LICENSE). You can use and modify it without license fees or royalties, including in commercial and closed-source products. You do not have to publish your changes.
 
 If you redistribute YesMyAgent or a derivative, include the license, clearly mark modified files, and retain the applicable notices described in Section 4. Third-party dependencies keep their own licenses.
+
+See the bundled licenses and third-party notices for the [portal](https://yesmyagent-portal-0527.web.app/licenses.txt) and the [practice demo](https://hwkim0527.github.io/relay-delegation-lab/licenses.txt). The standalone `agent.mjs` download includes the full license.
+
+The software license does not promise perpetual free hosting or support. Section 6 reserves trademark rights except for limited uses such as describing the origin of the work. See sections 7–9 and applicable law for warranties and liability.

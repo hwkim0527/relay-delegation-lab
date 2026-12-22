@@ -189,6 +189,15 @@ function shell() {
     `<div class="stack"><div class="row"><b>YesMyAgent · ${t("시범 운영", "Pilot")}</b>${user ? "" : `<a target="_blank" rel="noopener" href="${DEMO}?lang=${en ? "en" : "ko"}">${t("연습용 데모 구경하기 (다른 사이트) ↗", "Try the practice demo (separate site) ↗")}</a>`}</div>
  <p>${t("AI가 등록된 전자 열쇠를 가졌는지와 본인의 위임 여부만 확인합니다. 실명 확인, 계좌·결제, 기관 내부 시스템과는 연결되지 않습니다. 민감한 정보를 입력하지 마세요.", "This pilot checks that an agent holds a registered key and that its owner agreed. It does not prove legal identity, move money or connect to institutional systems. Do not enter sensitive information.")}</p>
  <details><summary>${t("데이터와 이용 범위", "Data and scope")}</summary><p>${t("Firebase Authentication이 이메일과 로그인 정보를 관리합니다. 서울 Firestore에는 회원 번호, 기관 신청 정보, AI 이름과 공개 열쇠, 업무 종류, 서명, 시각과 처리 기록을 보관합니다. 기관 신청 정보는 운영자와 신청자에게만 보입니다. AI 이름과 공개 열쇠는 본인이 결과 제공에 동의한 기관에만 전달됩니다. 비밀 열쇠는 수집하지 않습니다. 철회해도 이미 생성된 기록은 지워지지 않으며 시범 운영 중에는 자동으로 삭제되지 않습니다.", "Firebase Authentication manages email and sign-in. Firestore in Seoul stores member IDs, institution applications, agent names and public keys, task types, signatures, timestamps and decisions. Only the applicant and the operator see an application. An agent's name and public key reach an institution only after the owner agrees to share. Private keys are never collected. Revocation does not erase history, and pilot records do not delete themselves.")} ${t("문의 및 삭제 요청", "Contact and deletion requests")}: <a href="${esc(CONTACT)}" target="_blank" rel="noopener">${esc(CONTACT.replace(/^mailto:/, ""))}</a></p></details></div>`;
+  const licenses = document.createElement("a");
+  licenses.href = "./licenses.txt";
+  licenses.target = "_blank";
+  licenses.rel = "noopener";
+  licenses.textContent = t(
+    "소프트웨어 라이선스 및 외부 고지 ↗",
+    "Software licenses and third-party notices ↗",
+  );
+  $("footer .stack").append(licenses);
   if (open) $("footer details").open = true;
 }
 
