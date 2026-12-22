@@ -1,6 +1,6 @@
 # Release checklist
 
-Relay is published as source for a local simulation. The public repository is separate from any hosted application or institution pilot.
+YesMyAgent ships as a static browser demo and an optional local server. Keep the HTTP server on loopback and use fictional data in both modes.
 
 ## Every source update
 

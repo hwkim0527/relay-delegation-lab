@@ -1,6 +1,6 @@
 # Five ways to explore delegation
 
-[Relay home](../README.md) · [API fields and limits](../spec/README.md)
+[YesMyAgent home](../README.md) · [API fields and limits](../spec/README.md)
 
 Use Node.js 24. The engine example runs directly from a clone. The browser and HTTP examples need `npm ci --ignore-scripts` followed by `npm start`. Use fictional data throughout.
 

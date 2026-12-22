@@ -1,8 +1,8 @@
-# Relay · AI Delegation Lab
+# YesMyAgent · AI Delegation Lab
 
 **Let an AI agent check a showtime once without giving it permission to cancel the booking.**
 
-Relay is a TypeScript playground for AI delegation. Approve the task, decide separately whether to share the verification result, and inspect the receipt.
+YesMyAgent is a TypeScript playground for AI delegation. Approve the task, decide separately whether to share the verification result, and inspect the receipt.
 
 **[Try the live demo →](https://hwkim0527.github.io/relay-delegation-lab/?lang=en)** · [한국어로 체험하기](https://hwkim0527.github.io/relay-delegation-lab/?lang=ko) · No install, sign-in, or API key
 
@@ -10,13 +10,13 @@ Relay is a TypeScript playground for AI delegation. Approve the task, decide sep
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [한국어](README.ko.md) · [Examples](examples/README.md) · [Protocol](spec/README.md) · [Contribute](CONTRIBUTING.md)
 
-[![Recorded in the live demo. Approving a showtime check leaves one use available. After separate consent, the theater returns 7:30 PM and a receipt with zero uses left.](docs/images/relay-demo.gif)](https://hwkim0527.github.io/relay-delegation-lab/?lang=en)
+[![YesMyAgent live demo. Approving a showtime check leaves one use available. After separate consent, the theater returns 7:30 PM and a receipt with zero uses left.](docs/images/yesmyagent-demo.gif)](https://hwkim0527.github.io/relay-delegation-lab/?lang=en)
 
 *15-second walkthrough recorded in the [web demo](https://hwkim0527.github.io/relay-delegation-lab/?lang=en) · [Still image](docs/images/workspace.png) · [See the cancellation rule in code](examples/showtime.ts)*
 
 ## Try your first delegation
 
-1. [Open Relay](https://hwkim0527.github.io/relay-delegation-lab/?lang=en) and choose **Review request** for booking R-204.
+1. [Open YesMyAgent](https://hwkim0527.github.io/relay-delegation-lab/?lang=en) and choose **Review request** for booking R-204.
 2. Leave sharing unchecked and choose **Approve**. The agent has permission, but the theater still withholds the showtime.
 3. Choose **Review sharing**, check the box, then **Confirm sharing**. You'll see **7:30 PM**. Open **Activity** to find the receipt.
 
@@ -73,7 +73,7 @@ sequenceDiagram
     participant A as Simulated agent
     participant O as Owner
     participant I as Institution
-    participant R as Relay
+    participant R as YesMyAgent
     A->>O: Ask to read booking R-204
     O->>R: Approve the task and choose sharing
     I->>R: Check scope and operation ID
@@ -92,7 +92,7 @@ All roles share one browser session. Agent identifiers are fixtures. There is no
 
 **Reset demo** in Settings clears the simulated records. The [web demo](apps/demo/session.js) uses the same rules in a separate in-memory session per tab. It makes no API calls. The optional local server uses SQLite, clears its database on shutdown, and expires idle sessions after 24 hours. Keep that server on loopback. The browser can remember language and text size preferences.
 
-## Help improve Relay
+## Help improve YesMyAgent
 
 A useful contribution can be as small as one confusing sentence or one missing test.
 
@@ -104,6 +104,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and [SECURITY.md](SECUR
 
 ## License
 
-Relay is licensed under the [Apache License 2.0](LICENSE). You can use and modify it without license fees or royalties, including in commercial and closed-source products. You do not have to publish your changes.
+YesMyAgent is licensed under the [Apache License 2.0](LICENSE). You can use and modify it without license fees or royalties, including in commercial and closed-source products. You do not have to publish your changes.
 
-If you redistribute Relay or a derivative, include the license, clearly mark modified files, and retain the applicable notices described in Section 4. Third-party dependencies keep their own licenses.
+If you redistribute YesMyAgent or a derivative, include the license, clearly mark modified files, and retain the applicable notices described in Section 4. Third-party dependencies keep their own licenses.
