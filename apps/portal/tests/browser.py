@@ -158,7 +158,20 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         again = subprocess.run([*tool, "--yes"], capture_output=True, text=True, encoding="utf-8", timeout=20)
         assert again.returncode == 1 and "already" in again.stderr, again.stderr
         boss.reload()
+        sees(boss, "Operator account")
+        with boss.expect_popup() as separate:
+            boss.get_by_role("link", name="Sign in as staff in a new tab ↗").click()
+        other = separate.value
+        expect(other.locator('input[name=email]')).to_be_visible()
+        sees(other, "Sign-in is specific to this tab.")
+        expect(other.locator("article")).to_have_count(0)
+        other.close()
+        click(boss, "한국어")
+        sees(boss, "운영자 계정")
+        expect(boss.get_by_role("link", name="새 탭에서 기관 로그인 ↗")).to_have_attribute("href", "./?lang=ko")
+        click(boss, "English")
         click(boss, "Applications")
+        ok("the operator opens a separate sign-in tab without copying or ending the current session")
         org, _ = signup("company")
         owner, _ = signup("person")
         ok("the operator script previews, sets one operator and never replaces it")
@@ -203,6 +216,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
         sees(boss, "Example Bank & Co.")
         click(boss, "Approve after verification")
         expect(org.locator("[name=code]")).to_be_visible()
+        sees(org, "Institution staff")
+        expect(org.get_by_text("Operator account", exact=True)).to_have_count(0)
         todo(org, "When a member's agent contacts you", False)
         ok("a declined institution corrects its application, and every screen updates by itself")
 
@@ -264,6 +279,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as temp:
             sees(page, "The agent's signature in this receipt was checked again.")
         shoot(org, "4-institution-done")
         org.reload()
+        sees(org, "Institution staff")
         expect(org.get_by_role("button", name="Institution", exact=True)).to_have_attribute("aria-current", "page")
         sees(org, "You checked the member's approval.")
         ok("one check is spent, both receipts verify, and a live update keeps typed text")
