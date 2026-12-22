@@ -583,8 +583,26 @@ async function run(work) {
   }
 }
 async function copy(value) {
-  await navigator.clipboard.writeText(value);
-  notice(t("복사했습니다.", "Copied."));
+  try {
+    await navigator.clipboard.writeText(value);
+    notice(t("복사했습니다.", "Copied."));
+  } catch {
+    // Browsers built into other apps often block the clipboard.
+    notice(
+      t(
+        "이 브라우저가 복사를 막았습니다. 아래 글을 직접 복사하세요.",
+        "This browser blocked copying. Copy the text below yourself.",
+      ),
+    );
+    const text = document.createElement("textarea");
+    text.readOnly = true;
+    text.rows = 4;
+    text.value = value;
+    text.setAttribute("aria-label", t("복사할 글", "Text to copy"));
+    $("#message").append(text);
+    text.focus();
+    text.select();
+  }
 }
 const sure = (...lines) =>
   confirm([...lines, t("계속할까요?", "Continue?")].join("\n"));
