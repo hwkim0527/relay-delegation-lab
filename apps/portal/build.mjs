@@ -7,7 +7,7 @@ const dir = emulate ? "local" : "site";
 const { emulators } = JSON.parse(await readFile("firebase.json", "utf8"));
 
 let config = { apiKey: "demo-key", projectId: "demo-yesmyagent" };
-let contact = "https://example.invalid/contact";
+let contact = "mailto:help@example.invalid";
 if (!emulate) {
   const file = await readFile("web.config.json", "utf8").catch(() => {
     throw Error("Copy web.config.example.json to web.config.json first.");
